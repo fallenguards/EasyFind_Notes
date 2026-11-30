@@ -29,9 +29,9 @@ end
 
 function tests.theSettingIsARow_offByDefault()
     local src = Read("Notes.lua")
-    H.assertTrue(src:find('Row(L["NOTES_OPT_ESC"], "check", L["NOTES_OPT_ESC_TT"],\n            function() return NormalizeDB().escCloses == true end', 1, true) ~= nil,
+    H.assertTrue(src:find('Row("esc", L["NOTES_OPT_ESC"], "check", L["NOTES_OPT_ESC_TT"],\n        function() return NormalizeDB().escCloses == true end', 1, true) ~= nil,
         "a check row reading off unless set")
-    H.assertTrue(src:find("local escClose = Control(8)", 1, true) ~= nil, "placed on the page")
+    H.assertTrue(src:find('Place(Own("esc"), 0)', 1, true) ~= nil, "placed on the page")
     local enUS = Read("Locales/enUS.lua")
     H.assertTrue(enUS:find('L["NOTES_OPT_ESC"]', 1, true) ~= nil and enUS:find('L["NOTES_OPT_ESC_TT"]', 1, true) ~= nil)
 end

@@ -4,7 +4,7 @@ local ns = EasyFind and EasyFind._ns
 local L = ns and ns.L
 if not L then return end
 
-L["OPT_KEYBIND_HOVER_NOTE"]             = "Open Mouseover Note"
+L["OPT_KEYBIND_HOVER_NOTE"]             = "Open mouseover note"
 L["OPT_KB_HOVER_NOTE_TT_DESC"]          = "Point at an ability, item or player and press this key to open its note. One is made if it has none."
 L["NOTES_SEND_MESSAGE"]                = "Send as a message"
 L["NOTES_HERE"]                        = "Shows here"
@@ -66,7 +66,7 @@ L["NOTES_LOCK"]                      = "Lock the window"
 L["NOTES_LOCK_TT"]                   = "Locked, it cannot be dragged or resized."
 L["NOTES_BORDER"]                    = "Border"
 L["NOTES_BORDER_TT"]                 = "The window's border: EasyFind's line, or the theme's own frame art where it has one."
-L["NOTES_SETTINGS_HINT"]             = "How the Notes window sits and looks."
+L["NOTES_SEC_WINDOW"]                = "The window"
 L["NOTES_TOOLTIP_COLOR"]               = "Note color on tooltips"
 L["NOTES_TOOLTIP_COLOR_TT"]            = "The color of a note's line on the tooltip of the player, item or thing it is attached to."
 L["NOTES_CLASS_COLORS"]                = "Class colors on player tags"

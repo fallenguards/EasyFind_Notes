@@ -10296,138 +10296,89 @@ local function SetChipKind(kind, on)
     notesNS.Refresh()
 end
 
--- The page's settings as data: its controls and the search bar's rows.
-function notesNS.SettingRows()
-    local function Row(name, kind, tooltip, get, set, extra)
+-- The page's own settings as data: its controls and the search bar's
+-- rows, in a list and by name.
+local function OwnSettingRows()
+    local list, named = {}, {}
+    local function Row(key, name, kind, tooltip, get, set, extra)
         local control = { kind = kind, tooltip = tooltip, get = get, set = set }
         for k, v in pairs(extra or {}) do control[k] = v end
-        return { name = name, control = control }
+        local row = { name = name, control = control }
+        list[#list + 1] = row
+        if key then named[key] = row end
     end
-    local rows = {
-        Row(L["NOTES_WINDOW_SCALE"], "slider", nil,
-            function() return math.floor((NormalizeDB().uiScale or UI_SCALE_DEFAULT) * 100 + 0.5) end,
-            function(v) UI:AdjustEasyNotesUIScale(nil, nil, v / 100) end,
-            { min = UI_SCALE_MIN * 100, max = UI_SCALE_MAX * 100, step = UI_SCALE_STEP * 100 }),
-        Row(L["NOTES_WINDOW_OPACITY"], "slider", nil,
-            function() return math.floor((NormalizeDB().opacity or OPACITY_DEFAULT) * 100 + 0.5) end,
-            function(v) UI:AdjustEasyNotesOpacity(nil, nil, v / 100) end,
-            { min = OPACITY_MIN * 100, max = OPACITY_DEFAULT * 100, step = OPACITY_STEP * 100 }),
-        Row(L["NOTES_LOCK"], "check", L["NOTES_LOCK_TT"],
-            function() return NormalizeDB().locked == true end,
-            function(on)
-                NormalizeDB().locked = on or nil
-                UI:ApplyEasyNotesWindowLook()
-            end),
-        Row(L["NOTES_BORDER"], "choice", L["NOTES_BORDER_TT"], NotesBorderValue,
-            function(v)
-                local db = NormalizeDB()
-                db.border = Utils.OffOrNil(v ~= "off")
-                db.borderStyle = v == "line" and "line" or nil
-                UI:ApplyEasyNotesWindowLook()
-            end,
-            { choices = NotesBorderChoices(), default = "iron" }),
-        Row(L["NOTES_AUTO_RESIZE"], "check", nil,
-            function() return NormalizeDB().autoResize and true or false end,
-            function(on)
-                if (NormalizeDB().autoResize and true or false) ~= on then UI:ToggleEasyNotesAutoResize() end
-            end),
-        Row(L["NOTES_CLASS_COLORS"], "check", L["NOTES_CLASS_COLORS_TT"],
-            function() return NormalizeDB().classColorTags ~= false end,
-            function(on)
-                NormalizeDB().classColorTags = Utils.OffOrNil(on)
-                notesNS.Refresh()
-            end),
-        Row(L["NOTES_OPT_FOLD_HOVER"], "check", L["NOTES_OPT_FOLD_HOVER_TT"],
-            function() return NormalizeDB().foldHoverOnly == true end,
-            function(on)
-                NormalizeDB().foldHoverOnly = on or nil
-                UI.RefreshEasyNotesFoldShown()
-            end),
-        Row(L["NOTES_OPT_ESC"], "check", L["NOTES_OPT_ESC_TT"],
-            function() return NormalizeDB().escCloses == true end,
-            function(on)
-                NormalizeDB().escCloses = on or nil
-                if Utils.RefreshEscArm then Utils.RefreshEscArm() end
-            end),
-        Row(L["NOTES_TOOLTIP_COLOR"], "button", L["NOTES_TOOLTIP_COLOR_TT"], nil, nil,
-            { press = function() notesNS.PickTooltipColor() end }),
-        Row(L["OPT_KEYBIND_HOVER_NOTE"], "keybind", nil, nil, nil, { action = "EASYFIND_HOVER_NOTE" }),
-    }
+    Row("scale", L["NOTES_WINDOW_SCALE"], "slider", nil,
+        function() return math.floor((NormalizeDB().uiScale or UI_SCALE_DEFAULT) * 100 + 0.5) end,
+        function(v) UI:AdjustEasyNotesUIScale(nil, nil, v / 100) end,
+        { min = UI_SCALE_MIN * 100, max = UI_SCALE_MAX * 100, step = UI_SCALE_STEP * 100 })
+    Row("opacity", L["NOTES_WINDOW_OPACITY"], "slider", nil,
+        function() return math.floor((NormalizeDB().opacity or OPACITY_DEFAULT) * 100 + 0.5) end,
+        function(v) UI:AdjustEasyNotesOpacity(nil, nil, v / 100) end,
+        { min = OPACITY_MIN * 100, max = OPACITY_DEFAULT * 100, step = OPACITY_STEP * 100 })
+    Row("lock", L["NOTES_LOCK"], "check", L["NOTES_LOCK_TT"],
+        function() return NormalizeDB().locked == true end,
+        function(on)
+            NormalizeDB().locked = on or nil
+            UI:ApplyEasyNotesWindowLook()
+        end)
+    Row("border", L["NOTES_BORDER"], "choice", L["NOTES_BORDER_TT"], NotesBorderValue,
+        function(v)
+            local db = NormalizeDB()
+            db.border = Utils.OffOrNil(v ~= "off")
+            db.borderStyle = v == "line" and "line" or nil
+            UI:ApplyEasyNotesWindowLook()
+        end,
+        { choices = NotesBorderChoices(), default = "iron" })
+    Row("resize", L["NOTES_AUTO_RESIZE"], "check", nil,
+        function() return NormalizeDB().autoResize and true or false end,
+        function(on)
+            if (NormalizeDB().autoResize and true or false) ~= on then UI:ToggleEasyNotesAutoResize() end
+        end)
+    Row("classColors", L["NOTES_CLASS_COLORS"], "check", L["NOTES_CLASS_COLORS_TT"],
+        function() return NormalizeDB().classColorTags ~= false end,
+        function(on)
+            NormalizeDB().classColorTags = Utils.OffOrNil(on)
+            notesNS.Refresh()
+        end)
+    Row("foldHover", L["NOTES_OPT_FOLD_HOVER"], "check", L["NOTES_OPT_FOLD_HOVER_TT"],
+        function() return NormalizeDB().foldHoverOnly == true end,
+        function(on)
+            NormalizeDB().foldHoverOnly = on or nil
+            UI.RefreshEasyNotesFoldShown()
+        end)
+    Row("esc", L["NOTES_OPT_ESC"], "check", L["NOTES_OPT_ESC_TT"],
+        function() return NormalizeDB().escCloses == true end,
+        function(on)
+            NormalizeDB().escCloses = on or nil
+            if Utils.RefreshEscArm then Utils.RefreshEscArm() end
+        end)
+    Row(nil, L["NOTES_TOOLTIP_COLOR"], "button", L["NOTES_TOOLTIP_COLOR_TT"], nil, nil,
+        { press = function() notesNS.PickTooltipColor() end })
+    Row(nil, L["OPT_KEYBIND_HOVER_NOTE"], "keybind", nil, nil, nil, { action = "EASYFIND_HOVER_NOTE" })
     local Under = ns.SettingsRows.Under
     for _, kind in ipairs(Ctx.KindList()) do
-        rows[#rows + 1] = Row(Under(L["NOTES_CHIP_KINDS"], kind.label), "check", L["NOTES_CHIP_KINDS_TT"],
+        Row(nil, Under(L["NOTES_CHIP_KINDS"], kind.label), "check", L["NOTES_CHIP_KINDS_TT"],
             function() return ChipKindOn(kind) end, function(on) SetChipKind(kind, on) end)
     end
-    rows[#rows + 1] = Row(L["NOTES_RESET_ALL"], "button", nil, nil, nil, { press = notesNS.ResetLook })
-    -- EasyFind's own switches for notes (the tooltip hint, chat names...).
+    Row(nil, L["NOTES_RESET_ALL"], "button", nil, nil, nil, { press = notesNS.ResetLook })
+    return list, named
+end
+
+-- Every setting of the page as the search bar's rows: its own, then
+-- EasyFind's switches for notes (the tooltip hint, chat names...).
+function notesNS.SettingRows()
+    local rows = OwnSettingRows()
     if ns.NotesSaveSwitchRows then
         for _, r in ipairs(ns.NotesSaveSwitchRows()) do rows[#rows + 1] = r end
     end
     return rows
 end
 
--- The extension's settings page: how the window sits and looks.
-function notesNS.BuildSettingsPage(page, kit)
-    local hint = kit.Title(page, L["APP_NOTES"], L["NOTES_SETTINGS_HINT"])
-    local rows = notesNS.SettingRows()
-    local function Control(i)
-        local r, c = rows[i], rows[i].control
-        if c.kind == "slider" then return kit.Stepper(page, r.name, c.min, c.max, c.step, c.get, c.set, c.tooltip, kit.ROW_WIDTH) end
-        if c.kind == "choice" then return kit.Choice(page, r.name, c.choices, c.get, c.set, c.tooltip, c.default) end
-        return kit.Checkbox(page, r.name, c.get, c.set, c.tooltip)
-    end
-    local scaleRow = Control(1)
-    scaleRow:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -8, -10)
-    local opacityRow = Control(2)
-    opacityRow:SetPoint("TOPLEFT", scaleRow, "BOTTOMLEFT", 0, 0)
-    -- The tooltip line's color: a swatch on the controls' left edge.
-    local colorRow = CreateFrame("Frame", nil, page)
-    colorRow:SetSize(kit.ROW_WIDTH, 22)
-    colorRow:SetPoint("TOPLEFT", opacityRow, "BOTTOMLEFT", 0, -2)
-    local colorLabel = colorRow:CreateFontString(nil, "OVERLAY", kit.Font("GameFontHighlightSmall"))
-    colorLabel:SetPoint("LEFT", colorRow, "LEFT", 8, 0)
-    colorLabel:SetText(L["NOTES_TOOLTIP_COLOR"])
-    colorRow:EnableMouse(true)
-    Utils.AttachDelayedTooltip(colorRow, "ANCHOR_RIGHT", function() return L["NOTES_TOOLTIP_COLOR"], L["NOTES_TOOLTIP_COLOR_TT"] end)
-    local swatch = CreateFrame("Button", nil, colorRow)
-    swatch:SetSize(18, 18)
-    swatch:SetPoint("LEFT", colorRow, "RIGHT", -kit.BUTTON_WIDTH - 8, 0)
-    if ns.SquareOutline then ns.SquareOutline(swatch) end
-    local fill = swatch:CreateTexture(nil, "ARTWORK")
-    fill:SetPoint("TOPLEFT", 1, -1)
-    fill:SetPoint("BOTTOMRIGHT", -1, 1)
-    local function PaintSwatch()
-        local c = UI:GetEasyNotesTooltipColor()
-        fill:SetColorTexture(c.r, c.g, c.b, 1)
-    end
-    swatch:SetScript("OnClick", function() notesNS.PickTooltipColor(PaintSwatch) end)
-    PaintSwatch()
-    local lock = Control(3)
-    lock:SetPoint("TOPLEFT", colorRow, "BOTTOMLEFT", 0, -6)
-    local border = Control(4)
-    border:SetPoint("TOPLEFT", lock, "BOTTOMLEFT", 0, -2)
-    if ns.RegisterThemeCallback then
-        ns.RegisterThemeCallback(function()
-            if border.SetChoices then border:SetChoices(NotesBorderChoices()) end
-            if border.SetValue then border:SetValue(NotesBorderValue()) end
-            notesNS.Windows.Each(function() UI:ApplyEasyNotesWindowLook() end)
-        end)
-    end
-    local resize = Control(5)
-    resize:SetPoint("TOPLEFT", border, "BOTTOMLEFT", 0, 0)
-    local classColors = Control(6)
-    classColors:SetPoint("TOPLEFT", resize, "BOTTOMLEFT", 0, 0)
-    local foldHover = Control(7)
-    foldHover:SetPoint("TOPLEFT", classColors, "BOTTOMLEFT", 0, 0)
-    local escClose = Control(8)
-    escClose:SetPoint("TOPLEFT", foldHover, "BOTTOMLEFT", 0, 0)
-    local hoverBind = kit.Keybind(page, L["OPT_KEYBIND_HOVER_NOTE"], "EASYFIND_HOVER_NOTE", L["OPT_KB_HOVER_NOTE_TT_DESC"])
-    hoverBind:SetPoint("TOPLEFT", escClose, "BOTTOMLEFT", 0, -4)
-    -- Which kinds of situation show as chips over the list: a menu of
-    -- ticks, listed anew after each.
+-- The situation chips row for an EasyFind without the shared ticks row:
+-- a button and its menu of ticks, listed anew after each.
+local function ChipKindsMenuRow(page, kit)
     local kindsRow = CreateFrame("Frame", nil, page)
     kindsRow:SetSize(kit.ROW_WIDTH, 22)
-    kindsRow:SetPoint("TOPLEFT", hoverBind, "BOTTOMLEFT", 0, -2)
     local kindsLabel = kindsRow:CreateFontString(nil, "OVERLAY", kit.Font("GameFontHighlightSmall"))
     kindsLabel:SetPoint("LEFT", kindsRow, "LEFT", 8, 0)
     kindsLabel:SetText(L["NOTES_CHIP_KINDS"])
@@ -10448,23 +10399,119 @@ function notesNS.BuildSettingsPage(page, kit)
         UI:ShowEasyNotesMenu("EasyNotesChipKindsMenu", KindRows(), { anchorFrame = self, point = "TOPRIGHT",
             relativePoint = "BOTTOMRIGHT", offsetX = 0, offsetY = -2, rowsProvider = KindRows })
     end)
-    local reset = kit.Button(page, L["NOTES_RESET_ALL"], kit.BUTTON_WIDTH, 22)
-    reset:SetPoint("TOPLEFT", kindsRow, "BOTTOMLEFT", kit.ROW_WIDTH - 8 - kit.BUTTON_WIDTH, -8)
-    -- EasyFind's own switches for notes, under the look's reset: this page
-    -- takes EasyFind's over when the extension loads (they went missing,
-    -- the tooltip hint's among them, 2026-11-23).
-    if ns.NotesSaveSwitches then
-        local under = CreateFrame("Frame", nil, page)
-        under:SetSize(1, 1)
-        under:SetPoint("TOPLEFT", kindsRow, "BOTTOMLEFT", 0, -38)
-        ns.NotesSaveSwitches(page, kit, under)
+    return kindsRow
+end
+
+-- The extension's settings page, in sections: making notes, where they
+-- show, the list, shopping lists, the window. EasyFind's own switches for
+-- notes (ns.NotesControl) stand in the section they belong to: this page
+-- takes EasyFind's over when the extension loads.
+function notesNS.BuildSettingsPage(page, kit)
+    local _, named = OwnSettingRows()
+    local core = ns.NotesControl
+    local anchor, first = kit.Title(page, L["APP_NOTES"], L["NOTES_OPT_HINT"]), true
+    local function Place(control, gap)
+        if not control then return nil end
+        control:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", first and -8 or 0, gap or -2)
+        anchor, first = control, false
+        return control
     end
+    local function Section(key)
+        if kit.Section then Place(kit.Section(page, L[key]), first and -4 or -10) end
+    end
+    local function Own(key)
+        local r = named[key]
+        local c = r.control
+        if c.kind == "slider" then return kit.Stepper(page, r.name, c.min, c.max, c.step, c.get, c.set, c.tooltip, kit.ROW_WIDTH) end
+        if c.kind == "choice" then return kit.Choice(page, r.name, c.choices, c.get, c.set, c.tooltip, c.default) end
+        return kit.Checkbox(page, r.name, c.get, c.set, c.tooltip)
+    end
+    local function Core(name)
+        return core and core[name] and core[name](page, kit) or nil
+    end
+
+    -- In a section: its dropdowns and buttons together, then its switches.
+    Section("NOTES_SEC_MAKING")
+    Place(Core("click"))
+    Place(kit.Keybind(page, L["OPT_KEYBIND_HOVER_NOTE"], "EASYFIND_HOVER_NOTE", L["OPT_KB_HOVER_NOTE_TT_DESC"]))
+    Place(Core("menus"))
+    Place(Core("hint"))
+
+    Section("NOTES_SEC_SHOWN")
+    Place(Core("showOn"))
+    -- The tooltip line's color: a swatch where the controls start.
+    local colorRow = CreateFrame("Frame", nil, page)
+    colorRow:SetSize(kit.ROW_WIDTH, 22)
+    local colorLabel = colorRow:CreateFontString(nil, "OVERLAY", kit.Font("GameFontHighlightSmall"))
+    colorLabel:SetPoint("LEFT", colorRow, "LEFT", 8, 0)
+    colorLabel:SetText(L["NOTES_TOOLTIP_COLOR"])
+    colorLabel._efSearchLabel = true   -- a setting's name: the window's search finds it
+    colorRow:EnableMouse(true)
+    Utils.AttachDelayedTooltip(colorRow, "ANCHOR_RIGHT", function() return L["NOTES_TOOLTIP_COLOR"], L["NOTES_TOOLTIP_COLOR_TT"] end)
+    local swatch = CreateFrame("Button", nil, colorRow)
+    swatch:SetSize(18, 18)
+    swatch:SetPoint("LEFT", colorRow, "RIGHT", -kit.BUTTON_WIDTH - 8, 0)
+    if ns.SquareOutline then ns.SquareOutline(swatch) end
+    local fill = swatch:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    local function PaintSwatch()
+        local c = UI:GetEasyNotesTooltipColor()
+        fill:SetColorTexture(c.r, c.g, c.b, 1)
+    end
+    swatch:SetScript("OnClick", function() notesNS.PickTooltipColor(PaintSwatch) end)
+    PaintSwatch()
+    if ns.KitSyncs then ns.KitSyncs[swatch] = PaintSwatch end
+    Place(colorRow)
+
+    Section("NOTES_SEC_LIST")
+    if kit.Checks then
+        local kinds = {}
+        for _, kind in ipairs(Ctx.KindList()) do
+            kinds[#kinds + 1] = { label = kind.label, get = function() return ChipKindOn(kind) end,
+                                  set = function(on) SetChipKind(kind, on) end }
+        end
+        Place(kit.Checks(page, L["NOTES_CHIP_KINDS"], kinds, L["NOTES_CHIP_KINDS_TT"]))
+    else
+        Place(ChipKindsMenuRow(page, kit))
+    end
+    Place(Core("here"))
+    Place(Own("classColors"))
+    Place(Own("foldHover"))
+
+    Section("NOTES_SEC_SHOPPING")
+    Place(Core("prices"))
+    Place(Core("priceSource"))
+    Place(Core("shopOffer"))
+
+    Section("NOTES_SEC_WINDOW")
+    local scaleRow = Place(Own("scale"))
+    local opacityRow = Place(Own("opacity"), 0)
+    local border = Place(Own("border"))
+    if ns.RegisterThemeCallback then
+        ns.RegisterThemeCallback(function()
+            if border.SetChoices then border:SetChoices(NotesBorderChoices()) end
+            if border.SetValue then border:SetValue(NotesBorderValue()) end
+            notesNS.Windows.Each(function() UI:ApplyEasyNotesWindowLook() end)
+        end)
+    end
+    Place(Own("lock"))
+    Place(Own("resize"), 0)
+    Place(Own("esc"), 0)
+    local resetRow = CreateFrame("Frame", nil, page)
+    resetRow:SetSize(kit.ROW_WIDTH, 26)
+    local reset = kit.Button(resetRow, L["NOTES_RESET_ALL"], kit.BUTTON_WIDTH, 22)
+    reset:SetPoint("RIGHT", resetRow, "RIGHT", -8, 0)
     reset:SetScript("OnClick", function()
         notesNS.ResetLook()
         scaleRow:SetValue(UI_SCALE_DEFAULT * 100)
         opacityRow:SetValue(OPACITY_DEFAULT * 100)
         PaintSwatch()
     end)
+    Place(resetRow, -6)
+    -- An EasyFind without the controls one by one: its switches for notes
+    -- in a column under the rest.
+    if not core and ns.NotesSaveSwitches then ns.NotesSaveSwitches(page, kit, anchor) end
 end
 
 -- The extension's tile stands in core (Core/Extensions.lua) before this
