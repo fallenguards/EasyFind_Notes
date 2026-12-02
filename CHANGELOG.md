@@ -4,6 +4,13 @@ All notable changes to EasyFind: Notes Extension are documented in this file.
 
 ---
 
+## [1.2.0] - 2026-12-02
+
+### Changed
+- **Settings page in sections**: "Show notes on" is one row of checkboxes, and the click that makes a note can be changed there (with EasyFind 5.9.0)
+
+---
+
 ## [1.1.0] - 2026-11-23
 
 ### Added
