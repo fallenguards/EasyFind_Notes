@@ -5,8 +5,8 @@
 ## X-Curse-Project-ID: 1782460
 ## Version: 1.2.0
 ## IconTexture: Interface\AddOns\EasyFind\textures\SpyglassMinimap
-## Group: EasyFind_Notes
-## Category: EasyFind Extensions
+## Group: EasyFind
+## Category: UI
 ## RequiredDeps: EasyFind
 ## LoadOnDemand: 1
 ## SavedVariables: EasyNotesDB
