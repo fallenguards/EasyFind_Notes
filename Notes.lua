@@ -1232,11 +1232,48 @@ function notesNS.OpenNote(id)
     if FindNoteIndex(id) then notesNS.Windows.OpenNote(id) end
 end
 
+-- A note started and closed with nothing put in it goes, not to the trash
+-- (2026-12-07): each new note's shape as it opened, this session only.
+local started = {}
+local function Shape(note)
+    return table.concat({ note.name or "", note.body or "", #(note.tags or {}), tostring(note.pinned == true),
+        note.alias or "", tostring(note.list ~= nil), #(note.reminders or {}), tostring(note.reminderAt),
+        #(note.appliesIn or {}), #(note.showsOn or {}) }, "\1")
+end
+
+local function DropUntouched(id)
+    local idx = FindNoteIndex(id)
+    local untouched = idx and Shape(NotesStore()[idx]) == started[id]
+    started[id] = nil
+    if not untouched then return false end
+    tremove(NotesStore(), idx)
+    for _, w in ipairs(notesNS.Windows.list) do
+        if w.selectedID == id then w.selectedID = nil end
+    end
+    return true
+end
+
+-- A window closing on a new note, unless another window still shows it.
+function notesNS.ClosingNote(id)
+    if not (id and started[id]) or notesNS.Windows.ShowingNote(id) then return end
+    if DropUntouched(id) then notesNS.Refresh() end
+end
+
 -- A new note, open with the body ready to type into.
 function notesNS.OpenNewNote(note)
+    started[note.id] = Shape(note)
     notesNS.Windows.OpenNote(note.id, function() UI:FocusEasyNoteEditor() end)
     notesNS.Refresh()
     return note
+end
+
+-- Left open at a logout or reload: the same, before the game saves.
+do
+    local logout = CreateFrame("Frame")
+    logout:RegisterEvent("PLAYER_LOGOUT")
+    logout:SetScript("OnEvent", function()
+        for id in pairs(started) do DropUntouched(id) end
+    end)
 end
 
 -- Checklists an extension keeps in step with a list of its own
@@ -4649,6 +4686,7 @@ function UI:EnsureEasyNotesFrame()
     frame._efClassicStyle = "window"
     -- Built hidden: a new frame starts shown, so its first open ran no OnShow.
     frame:Hide()
+    frame:HookScript("OnHide", function() notesNS.ClosingNote(UI._notes.selectedID) end)
     UI._notes.frame = frame
     frame:SetSize(mmax(MIN_WIDTH, db.window.w or DEFAULT_WIDTH),
                   mmax(MIN_HEIGHT, db.window.h or DEFAULT_HEIGHT))
