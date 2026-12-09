@@ -4,6 +4,13 @@ All notable changes to EasyFind: Notes Extension are documented in this file.
 
 ---
 
+## [1.2.1] - 2026-12-09
+
+### Fixed
+- **Empty notes**: a note started and closed with nothing in it is removed
+
+---
+
 ## [1.2.0] - 2026-12-02
 
 ### Changed
