@@ -18,6 +18,7 @@ local ALLOWED = {
     ["Notes.lua|NOTES_READER_EMPTY"] = { 1, "refusal" },
     ["Reminders.lua|NOTES_REMINDER_FMT"] = { 1, "alert" },
     ["Notes.lua|SHORTKEY_IMPORT_BAD"] = { 3, "refusal" },
+    ["Lines.lua|CHECK_NOT_FOUND_FMT"] = { 2, "refusal" },
     -- A newer EasyFind or extension heard from a guild or group member, once a session.
 }
 

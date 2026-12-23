@@ -113,6 +113,7 @@ function Lines.NoteLoaded(note)
     CK.Migrate(note, ns.CurrentCharacterKey())
     CK.Reconcile(note, true)
     if not CK.Is(note) then return end
+    Lines.FillNames(note)
     if CK.ApplyReset(note, time()) then note.updated = time() end
     local s = S()
     if note.list.source and s.pulled ~= note.id and notesNS.LinkedShown then
@@ -262,12 +263,22 @@ local function SearchNext(note)
     end
 end
 
--- The icon of the item or spell a line names.
+-- The icon of the thing a line names.
 local function ItemIcon(line)
-    local kind, id = line.item and "item", line.item
-    if not kind and line.link == "cooldown" then kind, id = "spell", line.spell end
-    if kind == "item" then return C_Item.GetItemIconByID and C_Item.GetItemIconByID(id) end
-    if kind == "spell" then return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) end
+    local link = line.link
+    if line.item or link == "toy" then return C_Item.GetItemIconByID and C_Item.GetItemIconByID(line.item or line.toy) end
+    if link == "cooldown" then return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(line.spell) end
+    if link == "currency" then
+        local info = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo and C_CurrencyInfo.GetCurrencyInfo(line.currency)
+        return info and info.iconFileID
+    end
+    if link == "achievement" then return GetAchievementInfo and select(10, GetAchievementInfo(line.achievement)) end
+    if link == "mount" then
+        return C_MountJournal and C_MountJournal.GetMountInfoByID and select(3, C_MountJournal.GetMountInfoByID(line.mount))
+    end
+    if link == "pet" then
+        return C_PetJournal and C_PetJournal.GetPetInfoBySpeciesID and select(2, C_PetJournal.GetPetInfoBySpeciesID(line.pet))
+    end
 end
 
 -- The body's line for line id, its words replaced; decorations past it
@@ -294,6 +305,22 @@ local function ReplaceWords(note, line, words)
     note.updated = time()
     CK.Reconcile(note)
     return true
+end
+
+-- A line under its stand-in words ("item:ID") takes its item's or toy's
+-- name once the game has it. True when any line changed.
+function Lines.FillNames(note)
+    if not CK.Is(note) then return false end
+    local filled = false
+    for _, line in ipairs(note.list.lines) do
+        local stub = not line.text and CK.Placeholder(line)
+        local start = stub and CK.LineStart(note, line.id)
+        if start and CK.SplitCount((note.body or ""):match("^[^\n]*", start + #CK.EMPTY)) == stub then
+            local words = CK.EditText(line)
+            if CK.SplitCount(words) ~= stub then filled = ReplaceWords(note, line, words) or filled end
+        end
+    end
+    return filled
 end
 
 local function Changed(note)
@@ -369,7 +396,8 @@ local function Ask(text, default, onAccept, numeric)
     })
 end
 
-local TARGET_ASK = { item = "CHECK_TARGET_ITEM_ASK", gold = "CHECK_GOLD_ASK", level = "CHECK_LEVEL_ASK", skill = "CHECK_TARGET_SKILL_ASK" }
+local TARGET_ASK = { item = "CHECK_TARGET_ITEM_ASK", gold = "CHECK_GOLD_ASK", level = "CHECK_LEVEL_ASK", skill = "CHECK_TARGET_SKILL_ASK",
+                     currency = "CHECK_TARGET_ITEM_ASK" }
 
 -- A line's menu: its auction search, its target, its standing, its end.
 local function LineMenu(tail)
@@ -1137,6 +1165,50 @@ local function BagItemRows(note)
     return rows
 end
 
+-- The currencies the game lists for this character, each asking its target.
+local function CurrencyRows(note)
+    local rows = {}
+    local C = C_CurrencyInfo
+    for i = 1, (C and C.GetCurrencyListSize and C.GetCurrencyListSize()) or 0 do
+        local info = C.GetCurrencyListInfo(i)
+        local link = info and not info.isHeader and C.GetCurrencyListLink and C.GetCurrencyListLink(i)
+        local id = link and tonumber(link:match("|Hcurrency:(%d+)"))
+        if id then
+            rows[#rows + 1] = { text = info.name, onClick = function()
+                Ask(L["CHECK_TARGET_ITEM_ASK"], (info.quantity or 0) + 1, function(n)
+                    Lines.Add(note, { link = "currency", currency = id, target = mmax(1, mfloor(n)) })
+                end, true)
+            end }
+        end
+    end
+    return rows
+end
+
+-- Tracked achievements first, then any by name or id.
+local function AchievementRows(note)
+    local rows = {}
+    local ids = {}
+    if C_ContentTracking and C_ContentTracking.GetTrackedIDs and Enum and Enum.ContentTrackingType then
+        ids = C_ContentTracking.GetTrackedIDs(Enum.ContentTrackingType.Achievement) or {}
+    elseif GetTrackedAchievements then
+        ids = { GetTrackedAchievements() }
+    end
+    for _, id in ipairs(ids) do
+        local _, name = GetAchievementInfo(id)
+        if name then
+            rows[#rows + 1] = { text = name, onClick = function() Lines.Add(note, { link = "achievement", achievement = id }) end }
+        end
+    end
+    rows[#rows + 1] = { text = L["CHECK_TYPE_NAME"], onClick = function()
+        Ask(L["CHECK_ACHIEVEMENT_ASK"], "", function(v)
+            local id = CK.AchievementByName(v)
+            if id then Lines.Add(note, { link = "achievement", achievement = id })
+            else EasyFind:Print(sformat(L["CHECK_NOT_FOUND_FMT"], v)) end
+        end)
+    end }
+    return rows
+end
+
 local function Empty(rows)
     if #rows == 0 then rows[1] = { text = L["CHECK_NOTHING_HERE"], disabled = true } end
     return rows
@@ -1164,6 +1236,23 @@ function Lines.TrackRows(note)
             end)
         end },
     }
+    -- Each where the client has it: currencies, achievements, collections.
+    if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyListSize and C_CurrencyInfo.GetCurrencyListSize() > 0 then
+        rows[#rows + 1] = { text = L["CHECK_LINK_CURRENCY"], submenu = CurrencyRows(note), submenuSearch = find,
+                            submenuMaxRows = cap }
+    end
+    if GetAchievementInfo and GetCategoryList then
+        rows[#rows + 1] = { text = L["CHECK_LINK_ACHIEVEMENT"], submenu = AchievementRows(note), submenuMaxRows = cap,
+                            tooltip = L["CHECK_SHIFT_CLICK_ANY_TT"] }
+    end
+    if C_MountJournal or C_PetJournal or C_ToyBox then
+        rows[#rows + 1] = { text = L["CHECK_LINK_COLLECT"], tooltip = L["CHECK_SHIFT_CLICK_ANY_TT"], onClick = function()
+            Ask(L["CHECK_COLLECT_ASK"], "", function(v)
+                local line = CK.CollectByName(v)
+                if line then Lines.Add(note, line) else EasyFind:Print(sformat(L["CHECK_NOT_FOUND_FMT"], v)) end
+            end)
+        end }
+    end
     -- An item's count, ticked from the bags, is a shopping list's alone.
     if CK.ItemsList(note) then
         table.insert(rows, 1, { text = L["CHECK_LINK_ITEM"], submenu = Empty(BagItemRows(note)), tooltip = L["CHECK_SHIFT_CLICK_TT"],
@@ -1630,6 +1719,11 @@ local EVENTS = { "BAG_UPDATE_DELAYED", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "U
     "BAG_UPDATE_COOLDOWN", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "GET_ITEM_INFO_RECEIVED" }
 local watcher = CreateFrame("Frame")
 for _, e in ipairs(EVENTS) do watcher:RegisterEvent(e) end
+-- Not on every client: currencies, achievements, collections.
+for _, e in ipairs({ "CURRENCY_DISPLAY_UPDATE", "ACHIEVEMENT_EARNED", "CRITERIA_UPDATE", "NEW_MOUNT_ADDED",
+    "NEW_PET_ADDED", "NEW_TOY_ADDED", "COMPANION_LEARNED" }) do
+    Utils.RegisterEventIfValid(watcher, e)
+end
 watcher:SetScript("OnEvent", function()
     if Lines.queued or not W.AnyShown() then return end
     Lines.queued = true
@@ -1638,6 +1732,9 @@ watcher:SetScript("OnEvent", function()
         W.Each(function(w)
             local note = Note()
             if w.frame:IsShown() and not w.paletteShown and note and CK.Is(note) then
+                -- A name come in: its line's words, not while typing.
+                local typing = Lines.Holding(note) or (w.frame.editor and w.frame.editor:HasFocus())
+                if not typing and Lines.FillNames(note) then Lines.Reload(note) end
                 NotesUI:QueueEasyNotesOverlayUpdate()
                 Lines.Refresh()
             end

@@ -510,5 +510,118 @@ function tests.lineWords_asTyped_aLinksName_noCount()
         "an extension hears the name: the client's, else as typed")
 end
 
+-- A collection, a currency or an achievement: what the game says, by link or name.
+local function Collections(env)
+    local w = { currency = { [1792] = { name = "Honor", quantity = 1200, iconFileID = 1 } },
+                earned = { [6] = true }, criteria = { [7] = { true, false, true } },
+                mounts = { [1] = { "Swift Steed", 458, true }, [2] = { "Sky Golem", 134359, false } },
+                pets = { [39] = { "Mechanical Squirrel", 1, 3 } }, toys = { [44430] = true, [1973] = false } }
+    env.C_CurrencyInfo = { GetCurrencyInfo = function(id) return w.currency[id] end }
+    env.GetAchievementInfo = function(a, b)
+        if b then return nil end
+        return a, "Achievement " .. a, 10, w.earned[a] == true, nil, nil, nil, nil, nil, 100 + a
+    end
+    env.GetAchievementNumCriteria = function(id) return w.criteria[id] and #w.criteria[id] or 0 end
+    env.GetAchievementCriteriaInfo = function(id, i) return "c", 0, w.criteria[id][i] end
+    env.GetCategoryList = function() return { 92 } end
+    env.GetCategoryNumAchievements = function() return 0 end
+    env.C_MountJournal = {
+        GetMountInfoByID = function(id)
+            local m = w.mounts[id]
+            if not m then return nil end
+            return m[1], m[2], 5, false, true, 0, false, false, nil, false, m[3]
+        end,
+        GetMountIDs = function() return { 1, 2 } end,
+        GetMountFromSpell = function(spell) return spell == 458 and 1 or nil end,
+    }
+    env.C_PetJournal = {
+        GetPetInfoBySpeciesID = function(id) return w.pets[id] and w.pets[id][1], 9 end,
+        GetNumCollectedInfo = function(id) local p = w.pets[id] return p and p[2] or 0, p and p[3] or 3 end,
+        FindPetIDByName = function(name) return name == "Mechanical Squirrel" and 39 or nil end,
+    }
+    w.toyNames = {}
+    env.C_ToyBox = { GetToyInfo = function(id) if w.toys[id] ~= nil then return id, w.toyNames[id] end end }
+    env.PlayerHasToy = function(id) return w.toys[id] == true end
+    return w
+end
+
+function tests.newLinks_fromTheirGameLinks()
+    local CK, _, env = Load()
+    Collections(env)
+    H.assertEq(CK.LineFromLink("|Hachievement:6:0000|h[Level 10]|h").achievement, 6)
+    H.assertEq(CK.LineFromLink("|Hcurrency:1792:0|h[Honor]|h").currency, 1792)
+    H.assertEq(CK.LineFromLink("|Hbattlepet:39:1:0:0|h[Squirrel]|h").pet, 39)
+    local mount = CK.LineFromLink("|Hspell:458:0|h[Swift Steed]|h")
+    H.assertEq(mount.link, "mount", "the mount journal's spell is the mount")
+    H.assertEq(mount.mount, 1)
+    H.assertEq(CK.LineFromLink("|Hspell:18560:0|h[Mooncloth]|h").link, "cooldown", "any other spell a cooldown")
+end
+
+function tests.newLinks_theirStates()
+    local CK, _, env = Load()
+    local w = Collections(env)
+    local note = NewNote(CK, "character")
+    local cur = CK.AppendLine(note, { link = "currency", currency = 1792, target = 1500 })
+    local done, progress = CK.LineState(note, cur)
+    H.assertFalse(done)
+    H.assertEq(progress, "1200/1500")
+    w.currency[1792].quantity = 1500
+    H.assertTrue((CK.LineState(note, cur)))
+    H.assertTrue((CK.LineState(note, CK.AppendLine(note, { link = "achievement", achievement = 6 }))))
+    local partial = CK.AppendLine(note, { link = "achievement", achievement = 7 })
+    done, progress = CK.LineState(note, partial)
+    H.assertFalse(done)
+    H.assertEq(progress, "2/3", "criteria met so far")
+    H.assertTrue((CK.LineState(note, CK.AppendLine(note, { link = "mount", mount = 1 }))))
+    H.assertFalse((CK.LineState(note, CK.AppendLine(note, { link = "mount", mount = 2 }))))
+    done, progress = CK.LineState(note, CK.AppendLine(note, { link = "pet", pet = 39 }))
+    H.assertTrue(done)
+    H.assertEq(progress, "1/3", "a pet one can hold several of")
+    H.assertTrue((CK.LineState(note, CK.AppendLine(note, { link = "toy", toy = 44430 }))))
+    H.assertFalse((CK.LineState(note, CK.AppendLine(note, { link = "toy", toy = 1973 }))))
+    H.assertEq(CK.LineName(cur), "Honor")
+end
+
+function tests.toyLine_namedByTheToyBox_anUnloadedItemAskedFor()
+    local CK, _, env = Load()
+    local w = Collections(env)
+    local asked = {}
+    env.C_Item.GetItemNameByID = function() return nil end
+    env.C_Item.RequestLoadItemDataByID = function(id) asked[#asked + 1] = id end
+    w.toyNames[44430] = "Toy Train Set"
+    H.assertEq(CK.LineName({ link = "toy", toy = 44430 }), "Toy Train Set", "the toy box's name")
+    H.assertEq(#asked, 0, "nothing to load")
+    H.assertEq(CK.LineName({ link = "toy", toy = 1973 }), "item:1973", "a stand-in while it loads")
+    H.assertEq(asked[1], 1973, "and asked for, to draw again when it comes")
+end
+
+function tests.newLinks_keptThroughEdits_aToyInAChecklistOnly()
+    local CK, _, env = Load()
+    Collections(env)
+    local note = NewNote(CK)
+    note.body = CK.EMPTY .. "|Hachievement:6:0000|h[Level 10]|h\n" .. CK.EMPTY .. "|cffffffff|Hitem:44430::|h[Toy]|h|r"
+    CK.Reconcile(note)
+    local lines = note.list.lines
+    H.assertEq(lines[1].link, "achievement")
+    H.assertEq(lines[1].achievement, 6, "the id survives the words")
+    H.assertEq(lines[2].link, "toy", "a toy in a checklist ticks once collected")
+    H.assertEq(lines[2].toy, 44430)
+    note.list.shopping = true
+    note.body = CK.EMPTY .. "|cffffffff|Hitem:44430::|h[Toy]|h|r x1"
+    CK.Reconcile(note)
+    H.assertEq(note.list.lines[1].item, 44430, "a shopping list buys the toy: an item")
+end
+
+function tests.collectByName_mountPetToy()
+    local CK, _, env = Load()
+    Collections(env)
+    env.C_Item.GetItemInfoInstant = function(name) return name == "Toy Train Set" and 44430 or nil end
+    H.assertEq(CK.CollectByName("swift steed").mount, 1, "a mount, any case")
+    H.assertEq(CK.CollectByName("Mechanical Squirrel").pet, 39)
+    H.assertEq(CK.CollectByName("Toy Train Set").toy, 44430)
+    H.assertNil(CK.CollectByName("Nothing Like It"))
+    H.assertEq(CK.AchievementByName("6"), 6, "an id")
+end
+
 local pass, fail, failures = H.runSuite("Checklists", tests)
 return { pass = pass, fail = fail, failures = failures }

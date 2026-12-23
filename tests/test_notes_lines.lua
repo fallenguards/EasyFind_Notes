@@ -490,5 +490,34 @@ function tests.aListOfItems_upAndDownPick_enterTakes()
     H.assertTrue(take and take < body:find("Fmt.HandleEditorEnterKey(self)", 1, true), "Enter takes before the next line")
 end
 
+function tests.aLineAddedBeforeTheGameHasItsName_takesTheNameWhenItComes()
+    local Lines, note, CK, t = Load()
+    local toyNames, itemNames = {}, {}
+    t.env.C_ToyBox = { GetToyInfo = function(id) return id, toyNames[id] end }
+    t.env.C_Item.GetItemNameByID = function(id) return itemNames[id] end
+    t.env.C_Item.RequestLoadItemDataByID = function() end
+    note.list.shopping = true
+    local toy = Lines.Add(note, { link = "toy", toy = 280740 })
+    H.assertTrue(note.body:find("item:280740", 1, true) ~= nil, "a stand-in while the game has no name")
+    H.assertNil(toy.text, "the stand-in is no name of the line's own, from its first read")
+    H.assertEq(CK.LineName(toy), "item:280740")
+    toyNames[280740] = "Shen'dorei Windwell"
+    H.assertEq(CK.LineName(toy), "Shen'dorei Windwell", "named as soon as the toy box knows it")
+    toyNames[280740] = nil
+    local item = Lines.Add(note, { link = "item", item = 7, target = 2 })
+    H.assertNil(item.text, "an item line's stand-in neither")
+    H.assertFalse(Lines.FillNames(note), "nothing to fill before the names come")
+    toyNames[280740], itemNames[7] = "Shen'dorei Windwell", "Linen Cloth"
+    CK.Reconcile(note, true)
+    H.assertEq(item.item, 7, "the item line stays its item once the name is known")
+    H.assertTrue(Lines.FillNames(note))
+    H.assertTrue(note.body:find("Shen'dorei Windwell", 1, true) ~= nil and note.body:find("Linen Cloth x2", 1, true) ~= nil
+        and not note.body:find("item:", 1, true), "the names in place of the stand-ins: " .. note.body)
+    H.assertEq(CK.LineName(note.list.lines[1]), "Shen'dorei Windwell")
+    H.assertEq(note.list.lines[1].toy, 280740, "still the toy")
+    H.assertEq(note.list.lines[2].item, 7, "still the item")
+    H.assertFalse(Lines.FillNames(note), "once filled, nothing more")
+end
+
 local pass, fail, failures = H.runSuite("NotesLines", tests)
 return { pass = pass, fail = fail, failures = failures }

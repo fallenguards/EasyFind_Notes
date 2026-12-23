@@ -4,7 +4,7 @@ if not (ns and notesNS.Context) then return end
 
 -- A note's checkbox lines: ticked by hand, or linked to something the game
 -- answers (an item count, a quest, a reputation, gold, a level, a skill, a
--- lockout, a cooldown). The words of a line are the note's text; what the
+-- lockout, a cooldown, a currency, an achievement, a mount, pet or toy). The words of a line are the note's text; what the
 -- line is (its id, item, link, count) lives in note.list by its id, and a
 -- "line" decoration over the box glyph carries the id through edits. Ticks
 -- are account wide or kept per character, and may clear on a schedule.
@@ -163,8 +163,19 @@ function CK.BodyLines(body)
     return found
 end
 
+-- One not loaded is asked for; the lines draw again when it comes.
 local function ItemName(id)
-    return (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or ("item:" .. id)
+    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+    if name then return name end
+    if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+    return "item:" .. id
+end
+
+-- The words a line's item or toy stands under until the game names it: no
+-- name of the line's own (Lines.FillNames puts the name in its place).
+function CK.Placeholder(line)
+    local id = line.toy or line.item
+    return id and ("item:" .. id) or nil
 end
 
 -- A line's fields from its words. A line the game ticks (not an item)
@@ -174,7 +185,7 @@ end
 -- item while it reads as that item's name, or, in a list of items once
 -- the typing settles, the item it names; the rest is text, with its count
 -- in a list of items. True when a field changed.
-local READ = { "text", "item", "link", "target", "quest", "spell" }
+local READ = { "text", "item", "link", "target", "quest", "spell", "currency", "achievement", "mount", "pet", "toy" }
 function CK.ReadContent(line, content, items, settle)
     content = CK.Unfold(content)
     local words, count = CK.SplitCount(content)
@@ -182,10 +193,12 @@ function CK.ReadContent(line, content, items, settle)
     local fromLink = CK.LineFromLink(words)
     if fromLink and fromLink.link == "cooldown" then fromLink = nil end
     if line.link and line.link ~= "item" and not fromLink then
-        new = { text = content ~= "" and content or nil }
+        new = { text = content ~= "" and content ~= CK.Placeholder(line) and content or nil }
         for _, k in ipairs(READ) do
             if k ~= "text" then new[k] = line[k] end
         end
+    elseif fromLink and fromLink.item and not items and CK.IsToy(fromLink.item) then
+        new = { link = "toy", toy = fromLink.item }
     elseif fromLink and fromLink.item then
         -- A count is a shopping list's, ticked from the bags; a checklist
         -- (a reminder, a list for someone) keeps it as words (2026-11-03).
@@ -193,7 +206,7 @@ function CK.ReadContent(line, content, items, settle)
     elseif fromLink then
         new = fromLink
     else
-        if line.item and slower(words) == slower(ItemName(line.item)) then
+        if line.item and (words == CK.Placeholder(line) or slower(words) == slower(ItemName(line.item))) then
             new = { item = line.item, link = (items and count) and "item" or nil, target = items and count or nil }
         elseif items and settle then
             -- A name ending in a number ("Net-o-Matic 5000") is the item.
@@ -305,7 +318,8 @@ local function WriteLines(note, lines)
     note.updated = time()
 end
 
--- A line under the note's last, with the fields given.
+-- A line under the note's last, with the fields given. Given no words, the
+-- ones written for it are no name of its own.
 function CK.AppendLine(note, line)
     local body = note.body or ""
     if body ~= "" and body:sub(-1) ~= "\n" then body = body .. "\n" end
@@ -314,8 +328,10 @@ function CK.AppendLine(note, line)
     note.updated = time()
     CK.Reconcile(note)
     local made = CK.LineAt(note, start)
+    if not made then return nil end
+    if line.text == nil then made.text = nil end
     for k, v in pairs(line) do
-        if made and k ~= "id" then made[k] = v end
+        if k ~= "id" then made[k] = v end
     end
     return made
 end
@@ -597,7 +613,100 @@ LINKS.cooldown = {
     end,
 }
 
-CK.LINK_ORDER = { "item", "quest", "rep", "gold", "level", "skill", "lockout", "cooldown" }
+-- A currency's amount against the target.
+LINKS.currency = {
+    label = L["CHECK_LINK_CURRENCY"],
+    Name = function(line)
+        local info = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo and C_CurrencyInfo.GetCurrencyInfo(line.currency)
+        return info and info.name or ("currency:" .. tostring(line.currency))
+    end,
+    State = function(line)
+        local info = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo and C_CurrencyInfo.GetCurrencyInfo(line.currency)
+        local have = info and info.quantity
+        if not Plain(have) then return false, "" end
+        local want = line.target or 1
+        return have >= want, sformat("%d/%d", have, want), nil, have, want
+    end,
+}
+
+-- An achievement: earned, else its criteria met so far.
+LINKS.achievement = {
+    label = L["CHECK_LINK_ACHIEVEMENT"],
+    Name = function(line)
+        local name = GetAchievementInfo and select(2, GetAchievementInfo(line.achievement))
+        return name or ("achievement:" .. tostring(line.achievement))
+    end,
+    State = function(line)
+        if not GetAchievementInfo then return false, "" end
+        local _, _, _, done = GetAchievementInfo(line.achievement)
+        if done then return true, L["CHECK_DONE"] end
+        local total = GetAchievementNumCriteria and GetAchievementNumCriteria(line.achievement) or 0
+        if total < 2 then return false, L["CHECK_NOT_STARTED"] end
+        local met = 0
+        for i = 1, total do
+            if select(3, GetAchievementCriteriaInfo(line.achievement, i)) then met = met + 1 end
+        end
+        return false, sformat("%d/%d", met, total)
+    end,
+}
+
+local function Owned(yes)
+    return yes and true or false, yes and (_G["COLLECTED"] or L["CHECK_COLLECTED"]) or (_G["NOT_COLLECTED"] or L["CHECK_NOT_COLLECTED"])
+end
+
+LINKS.mount = {
+    label = L["CHECK_LINK_COLLECT"],
+    Name = function(line)
+        local name = C_MountJournal and C_MountJournal.GetMountInfoByID and C_MountJournal.GetMountInfoByID(line.mount)
+        return name or ("mount:" .. tostring(line.mount))
+    end,
+    State = function(line)
+        if not (C_MountJournal and C_MountJournal.GetMountInfoByID) then return false, "" end
+        return Owned(select(11, C_MountJournal.GetMountInfoByID(line.mount)))
+    end,
+}
+
+LINKS.pet = {
+    label = L["CHECK_LINK_COLLECT"],
+    Name = function(line)
+        local name = C_PetJournal and C_PetJournal.GetPetInfoBySpeciesID and C_PetJournal.GetPetInfoBySpeciesID(line.pet)
+        return name or ("pet:" .. tostring(line.pet))
+    end,
+    State = function(line)
+        if not (C_PetJournal and C_PetJournal.GetNumCollectedInfo) then return false, "" end
+        local have, limit = C_PetJournal.GetNumCollectedInfo(line.pet)
+        if not Plain(have) then return false, "" end
+        if have > 0 and limit and limit > 1 then return true, sformat("%d/%d", have, limit) end
+        return Owned(have > 0)
+    end,
+}
+
+LINKS.toy = {
+    label = L["CHECK_LINK_COLLECT"],
+    Name = function(line)
+        local name = C_ToyBox and C_ToyBox.GetToyInfo and select(2, C_ToyBox.GetToyInfo(line.toy))
+        if name and name ~= "" then return name end
+        return ItemName(line.toy)
+    end,
+    State = function(line)
+        if not PlayerHasToy then return false, "" end
+        return Owned(PlayerHasToy(line.toy))
+    end,
+}
+
+CK.LINK_ORDER = { "item", "quest", "rep", "gold", "level", "skill", "lockout", "cooldown", "currency", "achievement",
+                  "mount", "pet", "toy" }
+
+-- A toy the game's toy box knows.
+function CK.IsToy(itemID)
+    return C_ToyBox ~= nil and C_ToyBox.GetToyInfo ~= nil and C_ToyBox.GetToyInfo(itemID) ~= nil
+end
+
+-- A mount by its spell (the mount journal's shift-click), or nil.
+local function MountOfSpell(spell)
+    local id = C_MountJournal and C_MountJournal.GetMountFromSpell and C_MountJournal.GetMountFromSpell(spell)
+    if id and id > 0 then return id end
+end
 
 local ctx = {}
 local function Ctx(note)
@@ -762,7 +871,49 @@ function CK.LineFromLink(link)
     local quest = tonumber(smatch(link or "", "|Hquest:(%d+)"))
     if quest then return { link = "quest", quest = quest } end
     local spell = tonumber(smatch(link or "", "|Hspell:(%d+)"))
-    if spell then return { link = "cooldown", spell = spell } end
+    if spell then
+        local mount = MountOfSpell(spell)
+        if mount then return { link = "mount", mount = mount } end
+        return { link = "cooldown", spell = spell }
+    end
+    local achievement = tonumber(smatch(link or "", "|Hachievement:(%d+)"))
+    if achievement then return { link = "achievement", achievement = achievement } end
+    local currency = tonumber(smatch(link or "", "|Hcurrency:(%d+)"))
+    if currency then return { link = "currency", currency = currency } end
+    local pet = tonumber(smatch(link or "", "|Hbattlepet:(%d+)"))
+    if pet then return { link = "pet", pet = pet } end
+end
+
+-- A mount, pet or toy by its name, as a line; nil when none is so named.
+function CK.CollectByName(name)
+    local want = slower(strtrim(name or ""))
+    if want == "" then return nil end
+    local MJ = C_MountJournal
+    if MJ and MJ.GetMountIDs and MJ.GetMountInfoByID then
+        for _, id in ipairs(MJ.GetMountIDs()) do
+            local mname = MJ.GetMountInfoByID(id)
+            if mname and slower(mname) == want then return { link = "mount", mount = id } end
+        end
+    end
+    local species = C_PetJournal and C_PetJournal.FindPetIDByName and C_PetJournal.FindPetIDByName(name)
+    if species and species > 0 then return { link = "pet", pet = species } end
+    local item = CK.ItemByName(name)
+    if item and CK.IsToy(item) then return { link = "toy", toy = item } end
+end
+
+-- An achievement by its id or its exact name, searched once across every
+-- category; nil when none matches.
+function CK.AchievementByName(text)
+    if not (GetAchievementInfo and GetCategoryList and GetCategoryNumAchievements) then return nil end
+    local id = tonumber(text)
+    if id then return GetAchievementInfo(id) and id or nil end
+    local want = slower(strtrim(text or ""))
+    for _, cat in ipairs(GetCategoryList()) do
+        for i = 1, (GetCategoryNumAchievements(cat, true)) or 0 do
+            local aid, aname = GetAchievementInfo(cat, i)
+            if aid and aname and slower(aname) == want then return aid end
+        end
+    end
 end
 
 -- A list of items (a shopping list): a name typed in it is looked up, and
