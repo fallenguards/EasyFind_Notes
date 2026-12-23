@@ -4,6 +4,13 @@ All notable changes to EasyFind: Notes Extension are documented in this file.
 
 ---
 
+## [1.3.0] - 2026-12-23
+
+### Added
+- **More checklist lines**: a currency amount, an achievement, and a mount, pet or toy collected tick themselves from what the game says. Add one from the menu that adds a line, or Shift-click it into the note
+
+---
+
 ## [1.2.1] - 2026-12-09
 
 ### Fixed
