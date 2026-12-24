@@ -342,7 +342,8 @@ end
 -- entry's fields; a new ref is a new line; a ref gone takes its line.
 -- Lines with no ref (typed here, not in the list yet) stay, after the
 -- rest. The body is then the lines. True when anything changed.
-local SYNCED = { "item", "link", "target", "text" }
+-- The kinds the game ticks ride along (an extension's mounts, pets, quests).
+local SYNCED = { "item", "link", "target", "text", "quest", "spell", "currency", "achievement", "mount", "pet", "toy" }
 function CK.SyncLinked(note, entries)
     local list = CK.Init(note)
     CK.Reconcile(note)

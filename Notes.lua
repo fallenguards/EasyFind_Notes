@@ -10601,6 +10601,8 @@ EasyFind.API.RegisterAction("notes", "findUnitNote", notesNS.FindUnitNote)
 EasyFind.API.RegisterAction("notes", "openUnitNote", notesNS.OpenUnitNote)
 EasyFind.API.RegisterAction("notes", "addUnitNoteLines", notesNS.AddUnitNoteLines)
 EasyFind.API.RegisterAction("notes", "refresh", notesNS.Refresh)
+-- A linked checklist's lines may be of the kinds the game ticks.
+EasyFind.API.RegisterAction("notes", "checklistKinds", function() return true end)
 EasyFind.API.RegisterSearchProvider({
     key = "notes", rows = notesNS.BuildSearchData, eager = true,
     select = function(row)

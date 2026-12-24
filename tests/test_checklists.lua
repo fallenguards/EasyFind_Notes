@@ -623,5 +623,26 @@ function tests.collectByName_mountPetToy()
     H.assertEq(CK.AchievementByName("6"), 6, "an id")
 end
 
+-- An extension's list may hold the kinds the game ticks: a mount line
+-- keeps its mount through a sync, and an item line still syncs beside it.
+function tests.aLinkedList_carriesGameTickedKinds()
+    local CK = Load()
+    local note = NewNote(CK)
+    CK.SyncLinked(note, {
+        { ref = "mountID:77", line = { link = "mount", mount = 77 } },
+        { ref = "achievementID:9", line = { link = "achievement", achievement = 9 } },
+        { ref = "itemID:5", line = { link = "item", item = 5, target = 2 } },
+    })
+    local lines = note.list.lines
+    H.assertEq(#lines, 3)
+    H.assertEq(lines[1].link, "mount")
+    H.assertEq(lines[1].mount, 77, "the mount rides along")
+    H.assertEq(lines[2].achievement, 9)
+    H.assertEq(lines[3].item, 5)
+    CK.SyncLinked(note, { { ref = "achievementID:9", line = { link = "achievement", achievement = 9 } } })
+    H.assertEq(#note.list.lines, 1, "what left the list leaves the note")
+    H.assertEq(note.list.lines[1].achievement, 9)
+end
+
 local pass, fail, failures = H.runSuite("Checklists", tests)
 return { pass = pass, fail = fail, failures = failures }
