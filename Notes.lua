@@ -7411,8 +7411,12 @@ local function GetNoteLinkSpans(text)
         if not hMid then break end
         local hEnd = sfind(text, "|h", hMid + 2, true)
         if not hEnd then break end
+        -- The whole link with its color, as a chat box takes it.
+        local colored = hStart > 10 and text:sub(hStart - 10, hStart - 1):match("^|c%x%x%x%x%x%x%x%x$")
+            and text:sub(hEnd + 2, hEnd + 3) == "|r"
         spans[#spans + 1] = {
             payload = text:sub(hStart + 2, hMid - 1),
+            full = colored and text:sub(hStart - 10, hEnd + 3) or text:sub(hStart, hEnd + 1),
             lo = hMid + 2,
             hi = hEnd - 1,
         }
@@ -7432,6 +7436,14 @@ end
 
 local function EasyNotesLinkBtnLeave()
     if GameTooltip then GameTooltip:Hide() end
+end
+
+-- A click on a link of these kinds does what it does in chat: its tooltip
+-- stays up, and Shift puts the link in an open chat box. Other links leave
+-- the click to the note.
+local CLICK_LINKS = { item = true, quest = true, spell = true, enchant = true, achievement = true, currency = true }
+local function EasyNotesLinkBtnClick(self, button)
+    if button == "LeftButton" and self.payload and SetItemRef then pcall(SetItemRef, self.payload, self.full, button) end
 end
 
 -- Invisible hover frames laid over each item/spell link in the note body.
@@ -7459,13 +7471,16 @@ function UI:UpdateEasyNotesLinkButtons()
                 if not btn then
                     btn = CreateFrame("Frame", nil, editor)
                     btn:EnableMouse(true)
-                    if btn.SetMouseClickEnabled then btn:SetMouseClickEnabled(false) end
                     btn:SetScript("OnEnter", EasyNotesLinkBtnEnter)
                     btn:SetScript("OnLeave", EasyNotesLinkBtnLeave)
+                    btn:SetScript("OnMouseUp", EasyNotesLinkBtnClick)
                     pool[used] = btn
                 end
                 local rc = rects[r]
-                btn.payload = span.payload
+                btn.payload, btn.full = span.payload, span.full
+                if btn.SetMouseClickEnabled then
+                    btn:SetMouseClickEnabled(CLICK_LINKS[span.payload:match("^(%a+):") or ""] == true)
+                end
                 btn:ClearAllPoints()
                 btn:SetPoint("TOPLEFT", editor, "TOPLEFT", rc.x1, -(lineYs[rc.line] or 0))
                 btn:SetSize(math.max(1, rc.x2 - rc.x1), lineH)

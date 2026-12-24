@@ -135,5 +135,18 @@ function tests.aClickAsksWithTheLinksToken()
     H.assertEq(w.sent[1].target, "Valeria-Stormrage")
 end
 
+-- A link of a kind chat shows a tooltip for takes the click and hands it
+-- to the game's own link handler; any other link leaves the click to the note.
+function tests.aNotesLinks_areClickedAsInChat()
+    local f = assert(io.open(H.ADDON_ROOT .. "/Notes.lua", "rb"))
+    local src = f:read("*a"):gsub("\r\n", "\n")
+    f:close()
+    H.assertTrue(src:find('local CLICK_LINKS = { item = true, quest = true, spell = true, enchant = true, achievement = true, currency = true }', 1, true) ~= nil)
+    H.assertTrue(src:find('pcall(SetItemRef, self.payload, self.full, button)', 1, true) ~= nil, "the game's handler")
+    H.assertTrue(src:find('btn:SetMouseClickEnabled(CLICK_LINKS[span.payload:match("^(%a+):") or ""] == true)', 1, true) ~= nil,
+        "only those kinds take the click")
+    H.assertTrue(src:find('btn:SetScript("OnMouseUp", EasyNotesLinkBtnClick)', 1, true) ~= nil)
+end
+
 local pass, fail, failures = H.runSuite("Note links", tests)
 return { pass = pass, fail = fail, failures = failures }
