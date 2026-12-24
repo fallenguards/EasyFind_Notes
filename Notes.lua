@@ -1315,6 +1315,36 @@ function notesNS.LinkedNote(ext, key, title, create)
     return note.id
 end
 
+-- A recipe's row for the result menu's Add flyout (EasyFind 5.17.0): its
+-- reagents as a new checklist, an item line each, counted against what one
+-- craft takes. Nil where the game gives no reagents for it.
+function notesNS.RecipeRow(recipeID, name)
+    local TS, CK, Lines = C_TradeSkillUI, notesNS.Checklist, notesNS.Lines
+    if not (TS and TS.GetRecipeSchematic and CK and Lines) then return nil end
+    -- An id the game has no recipe for throws.
+    local ok, schematic = pcall(TS.GetRecipeSchematic, recipeID, false)
+    if not (ok and type(schematic) == "table" and schematic.reagentSlotSchematics) then return nil end
+    local lines = {}
+    for _, slot in ipairs(schematic.reagentSlotSchematics) do
+        local first = slot.required and slot.reagents and slot.reagents[1]
+        local need = slot.quantityRequired or 0
+        if first and first.itemID and need > 0 then
+            lines[#lines + 1] = { link = "item", item = first.itemID, target = need }
+        end
+    end
+    if #lines == 0 then return nil end
+    return {
+        text = L["RECIPE_CHECKLIST"],
+        onClick = function()
+            local note = CreateNote("")
+            note.name = name or ""
+            CK.Init(note)
+            for _, line in ipairs(lines) do Lines.Add(note, line) end
+            notesNS.OpenNote(note.id)
+        end,
+    }
+end
+
 -- The note's lines as an extension hears them, in order.
 function notesNS.LinkLines(note)
     local CK = notesNS.Checklist
