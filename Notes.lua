@@ -2647,6 +2647,7 @@ end
 -- For the Notes files that build their own small windows.
 notesNS.StyleSubtleButton, notesNS.StyleAccentButton = StyleSubtleButton, StyleAccentButton
 notesNS.NoteTitle = NoteTitle
+notesNS.NoteByID, notesNS.AllNotes = NoteByID, NotesStore
 
 -- The window's parts, shared by the window and its preview in the theme
 -- studio, so the two can never differ.
@@ -5360,6 +5361,9 @@ function UI:EnsureEasyNotesFrame()
             end
         end
     end)
+    frame.editor:HookScript("OnTextChanged", function()
+        if notesNS.Tracker then notesNS.Tracker.Typed() end
+    end)
     frame.editor:HookScript("OnTextChanged", function(self)
         if UI._notes.applyingFormat then return end
         if not (UI._notes.loadingNote or UI._notes.inputBusy) then
@@ -7941,6 +7945,7 @@ function UI:ShowEasyNotesRowMenu(row)
     local rows = {
         { text = L["NOTES_RENAME"], onClick = function() UI:BeginEasyNotesRowRename(row) end },
         { text = L["NOTES_OPEN_WINDOW"], onClick = function() notesNS.Windows.OpenNote(row.noteID) end },
+        notesNS.Tracker.MenuRow(row.noteID),
     }
     -- The note's words into the Chat extension, plain, when it is in.
     if EasyFind.API.HasAction("chat", "compose") then
@@ -8683,6 +8688,7 @@ function UI:ShowEasyNotesOverflowMenu(anchor)
             { text = L["NOTES_FIND_IN"], onClick = function() UI:ToggleEasyNotesFindBar() end },
             { text = L["NOTES_REMIND_ME"], submenu = remindSub },
             { text = L["NOTES_READER"], onClick = function() notesNS.OpenReader(note.id) end },
+            notesNS.Tracker.MenuRow(note.id),
             { isSeparator = true },
             { text = L["NOTES_AUTO_MENU"], submenu = function(t) return NoteWhen.MenuRows(note, t) end,
               submenuSearch = L["NOTES_TAG_SEARCH"], submenuLiveSearch = true, submenuMaxRows = 14 },
@@ -9462,6 +9468,8 @@ end
 function notesNS.Open() UI:OpenEasyNotes() end
 -- The list, wherever the change came from.
 function notesNS.Refresh()
+    -- A note changed: the ones on the objective tracker are drawn again.
+    if notesNS.Tracker then notesNS.Tracker.Soon() end
     local W = notesNS.Windows
     W.Run(W.main, function()
         if UI._notes.paletteShown and UI._notes.frame and UI._notes.frame:IsShown() then UI:RefreshEasyNotesPalette() end

@@ -29,3 +29,4 @@ Checklist.lua
 Notes.lua
 Reminders.lua
 Lines.lua
+Tracker.lua
