@@ -644,5 +644,102 @@ function tests.aLinkedList_carriesGameTickedKinds()
     H.assertEq(note.list.lines[1].achievement, 9)
 end
 
+-- A quest outside the log: the game answers an empty title, so the line
+-- shows the name it was given (a list from another extension).
+function tests.aQuestTheGameCannotName_showsTheNameItWasGiven()
+    local CK, _, env = Load()
+    env.C_QuestLog = { GetTitleForQuestID = function(id) return id == 5 and "Known Quest" or "" end }
+    local named = CK.LINKS.quest.Name
+    H.assertEq(named({ quest = 5 }), "Known Quest", "the game's own title")
+    H.assertEq(named({ quest = 6, text = "Hidden Enemies" }), "Hidden Enemies", "an empty title is no title")
+    H.assertEq(named({ quest = 6 }), "quest:6", "a stand-in with neither")
+    local note = NewNote(CK)
+    CK.SyncLinked(note, { { ref = "questID:6", line = { link = "quest", quest = 6, text = "Hidden Enemies" } } })
+    H.assertTrue(note.body:find("Hidden Enemies", 1, true) ~= nil, "the note's words hold the name: " .. note.body)
+end
+
+-- Whatever shape of line an extension's list sends, and whatever the game
+-- then knows of it, the note's words for the line are never empty: a row of
+-- bare checkboxes says nothing.
+function tests.aLinkedList_neverWritesABlankLine()
+    for _, answer in ipairs({ "nothing", "empty" }) do
+        local CK, _, env = Load()
+        local function Game() if answer == "empty" then return "" end end
+        local function Second() if answer == "empty" then return 1, "" end end
+        env.C_Item.GetItemNameByID = Game
+        env.C_Item.RequestLoadItemDataByID = function() end
+        env.C_QuestLog = { GetTitleForQuestID = Game }
+        env.GetAchievementInfo = Second
+        env.C_MountJournal = { GetMountInfoByID = Game }
+        env.C_PetJournal = { GetPetInfoBySpeciesID = Game }
+        env.C_ToyBox = { GetToyInfo = Second }
+        local note = NewNote(CK)
+        local sent = {
+            { ref = "a", line = { text = "A plain line" } },
+            { ref = "b", line = { link = "item", item = 9001, target = 3 } },
+            { ref = "c", line = { link = "item", item = 9002 } },
+            { ref = "d", line = { link = "quest", quest = 9003, text = "Hidden Enemies" } },
+            { ref = "e", line = { link = "quest", quest = 9004 } },
+            { ref = "f", line = { link = "achievement", achievement = 9005 } },
+            { ref = "g", line = { link = "mount", mount = 9006 } },
+            { ref = "h", line = { link = "pet", pet = 9007 } },
+            { ref = "i", line = { link = "toy", toy = 9008 } },
+        }
+        CK.SyncLinked(note, sent)
+        local n = 0
+        for words in (note.body .. "\n"):gmatch("(.-)\n") do
+            n = n + 1
+            local rest = words:sub(#CK.EMPTY + 1)
+            H.assertTrue(rest:gsub("%s", "") ~= "", "line " .. n .. " has no words with the game answering " .. answer
+                .. ": [" .. words .. "]")
+        end
+        H.assertEq(n, #sent, "a line each")
+        CK.Reconcile(note)
+        H.assertEq(#note.list.lines, #sent, "still a line each once read back")
+        for i, line in ipairs(note.list.lines) do
+            H.assertTrue(CK.LineName(line) ~= "", "line " .. i .. " reads back with a name")
+        end
+        H.assertEq(CK.LineName(note.list.lines[4]), "Hidden Enemies", "the name an extension sent stands")
+    end
+end
+
+-- No kind of line is ever blank: with the game answering nothing, and
+-- with it answering an empty name, each kind still says something.
+function tests.everyKind_namesALineTheGameCannotName()
+    local LINES = {
+        item = { link = "item", item = 9001, target = 2 }, quest = { link = "quest", quest = 9002 },
+        rep = { link = "rep", faction = 9003 }, gold = { link = "gold", target = 100 },
+        level = { link = "level", target = 40 }, skill = { link = "skill" }, lockout = { link = "lockout" },
+        cooldown = { link = "cooldown", spell = 9004 }, currency = { link = "currency", currency = 9005 },
+        achievement = { link = "achievement", achievement = 9006 }, mount = { link = "mount", mount = 9007 },
+        pet = { link = "pet", pet = 9008 }, toy = { link = "toy", toy = 9009 },
+    }
+    for _, answer in ipairs({ "nothing", "empty" }) do
+        local CK, _, env = Load()
+        local function Game() if answer == "empty" then return "" end end
+        local function Second() if answer == "empty" then return 1, "" end end
+        env.C_Item.GetItemNameByID = Game
+        env.C_Item.RequestLoadItemDataByID = function() end
+        env.C_QuestLog = { GetTitleForQuestID = Game }
+        env.C_Spell = { GetSpellName = Game }
+        env.C_CurrencyInfo = { GetCurrencyInfo = function() return answer == "empty" and { name = "" } or nil end }
+        env.GetAchievementInfo = Second
+        env.C_MountJournal = { GetMountInfoByID = Game }
+        env.C_PetJournal = { GetPetInfoBySpeciesID = Game }
+        env.C_ToyBox = { GetToyInfo = Second }
+        local seen = 0
+        for _, kind in ipairs(CK.LINK_ORDER) do
+            local line = LINES[kind]
+            H.assertTrue(line ~= nil, "a kind this test has no line for: " .. kind)
+            local ok, name = pcall(CK.LINKS[kind].Name, line)
+            H.assertTrue(ok and type(name) == "string" and name ~= "",
+                kind .. " with the game answering " .. answer .. ": " .. tostring(name))
+            H.assertTrue(CK.LineName(line) ~= "", kind .. " as the line draws it")
+            seen = seen + 1
+        end
+        H.assertEq(seen, #CK.LINK_ORDER)
+    end
+end
+
 local pass, fail, failures = H.runSuite("Checklists", tests)
 return { pass = pass, fail = fail, failures = failures }

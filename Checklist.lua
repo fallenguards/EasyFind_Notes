@@ -163,9 +163,15 @@ function CK.BodyLines(body)
     return found
 end
 
+-- A name the game gave: nil for none or an empty one (a thing it has not
+-- been sent answers either), so a line never shows blank.
+local function Known(name)
+    return type(name) == "string" and name ~= "" and name or nil
+end
+
 -- One not loaded is asked for; the lines draw again when it comes.
 local function ItemName(id)
-    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+    local name = Known(C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id))
     if name then return name end
     if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
     return "item:" .. id
@@ -483,7 +489,7 @@ LINKS.quest = {
     label = L["CHECK_LINK_QUEST"],
     Name = function(line)
         local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(line.quest)
-        return title or line.text or ("quest:" .. line.quest)
+        return Known(title) or Known(line.text) or ("quest:" .. tostring(line.quest))
     end,
     State = function(line)
         local QL = C_QuestLog
@@ -517,7 +523,7 @@ CK.StandingLabel = StandingLabel
 
 LINKS.rep = {
     label = L["CHECK_LINK_REP"],
-    Name = function(line) return (Standing(line.faction)) or line.text or ("faction:" .. line.faction) end,
+    Name = function(line) return Known((Standing(line.faction))) or Known(line.text) or ("faction:" .. tostring(line.faction)) end,
     State = function(line)
         local _, now = Standing(line.faction)
         if not Plain(now) then return false, "" end
@@ -528,7 +534,7 @@ LINKS.rep = {
 
 LINKS.gold = {
     label = L["CHECK_LINK_GOLD"],
-    Name = function(line) return line.text or L["CHECK_LINK_GOLD"] end,
+    Name = function(line) return Known(line.text) or L["CHECK_LINK_GOLD"] end,
     State = function(line, ctx)
         local have = GetMoney and GetMoney() or 0
         if ctx.account then
@@ -544,7 +550,7 @@ LINKS.gold = {
 
 LINKS.level = {
     label = L["CHECK_LINK_LEVEL"],
-    Name = function(line) return line.text or sformat(L["CHECK_LEVEL_FMT"], line.target or 0) end,
+    Name = function(line) return Known(line.text) or sformat(L["CHECK_LEVEL_FMT"], line.target or 0) end,
     State = function(line)
         local have, want = UnitLevel("player") or 0, line.target or 0
         return have >= want, sformat("%d/%d", have, want)
@@ -565,7 +571,7 @@ end
 
 LINKS.skill = {
     label = L["CHECK_LINK_SKILL"],
-    Name = function(line) return line.skill or "?" end,
+    Name = function(line) return Known(line.skill) or "?" end,
     State = function(line)
         local have = SkillLevel(line.skill)
         if not have then return false, L["CHECK_NOT_LEARNED"] end
@@ -576,7 +582,7 @@ LINKS.skill = {
 
 LINKS.lockout = {
     label = L["CHECK_LINK_LOCKOUT"],
-    Name = function(line) return line.instance or "?" end,
+    Name = function(line) return Known(line.instance) or "?" end,
     State = function(line)
         if not (GetNumSavedInstances and GetSavedInstanceInfo) then return false, "" end
         local want = slower(line.instance or "")
@@ -596,7 +602,7 @@ LINKS.cooldown = {
     label = L["CHECK_LINK_COOLDOWN"],
     Name = function(line)
         if line.item then return ItemName(line.item) end
-        return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(line.spell)) or ("spell:" .. tostring(line.spell))
+        return Known(C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(line.spell)) or ("spell:" .. tostring(line.spell))
     end,
     State = function(line, ctx)
         local start, dur
@@ -619,7 +625,7 @@ LINKS.currency = {
     label = L["CHECK_LINK_CURRENCY"],
     Name = function(line)
         local info = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo and C_CurrencyInfo.GetCurrencyInfo(line.currency)
-        return info and info.name or ("currency:" .. tostring(line.currency))
+        return Known(info and info.name) or ("currency:" .. tostring(line.currency))
     end,
     State = function(line)
         local info = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo and C_CurrencyInfo.GetCurrencyInfo(line.currency)
@@ -635,7 +641,7 @@ LINKS.achievement = {
     label = L["CHECK_LINK_ACHIEVEMENT"],
     Name = function(line)
         local name = GetAchievementInfo and select(2, GetAchievementInfo(line.achievement))
-        return name or ("achievement:" .. tostring(line.achievement))
+        return Known(name) or ("achievement:" .. tostring(line.achievement))
     end,
     State = function(line)
         if not GetAchievementInfo then return false, "" end
@@ -659,7 +665,7 @@ LINKS.mount = {
     label = L["CHECK_LINK_COLLECT"],
     Name = function(line)
         local name = C_MountJournal and C_MountJournal.GetMountInfoByID and C_MountJournal.GetMountInfoByID(line.mount)
-        return name or ("mount:" .. tostring(line.mount))
+        return Known(name) or ("mount:" .. tostring(line.mount))
     end,
     State = function(line)
         if not (C_MountJournal and C_MountJournal.GetMountInfoByID) then return false, "" end
@@ -671,7 +677,7 @@ LINKS.pet = {
     label = L["CHECK_LINK_COLLECT"],
     Name = function(line)
         local name = C_PetJournal and C_PetJournal.GetPetInfoBySpeciesID and C_PetJournal.GetPetInfoBySpeciesID(line.pet)
-        return name or ("pet:" .. tostring(line.pet))
+        return Known(name) or ("pet:" .. tostring(line.pet))
     end,
     State = function(line)
         if not (C_PetJournal and C_PetJournal.GetNumCollectedInfo) then return false, "" end
