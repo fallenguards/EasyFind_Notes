@@ -49,6 +49,7 @@ local DEFAULT_WIDTH = 290
 local DEFAULT_HEIGHT = 380
 local MIN_WIDTH = 220
 local MIN_HEIGHT = 180
+local AUTO_MAX_SCREEN = 0.6   -- the tallest Auto-resize height makes the window, of the screen
 local HEADER_H = 30
 local FOOTER_H = 24
 -- editor body sits below the header divider and, while shown, the tags row
@@ -6016,7 +6017,10 @@ function UI:UpdateEasyNotesAutoResize()
     local pad = UI._notes.chromePad or 0
     local chrome = HEADER_H + 14 + FOOTER_H + 4 + (UI._notes.attachHasContent and ATTACH_H + 2 or 0) + 2 * pad
         + Fmt.ToolbarRoom()
-    local needed = mmax(MIN_HEIGHT + 2 * pad + Fmt.ToolbarRoom(), contentH + chrome)
+    local least = MIN_HEIGHT + 2 * pad + Fmt.ToolbarRoom()
+    -- A long note stops at a share of the screen and scrolls from there.
+    local screen = UIParent:GetHeight() * UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+    local needed = mmin(mmax(least, contentH + chrome), mmax(least, screen * AUTO_MAX_SCREEN))
     if math.abs(needed - (frame:GetHeight() or 0)) > 0.5 then
         frame:SetHeight(needed)
         EasyNotesDB.editorWindow.h = math.floor(needed - 2 * pad - Fmt.ToolbarRoom() + 0.5)
