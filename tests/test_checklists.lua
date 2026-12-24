@@ -324,7 +324,8 @@ function tests.readContent_aTrackedLineKeepsItsLink_theWordsRenameIt()
     local CK = Load()
     local note = NewNote(CK)
     local q = CK.AppendLine(note, { link = "quest", quest = 9, text = "Quest" })
-    H.assertEq(note.body, CK.EMPTY .. "Quest")
+    H.assertEq(note.body, CK.EMPTY .. "|cffffff00|Hquest:9:0|h[Quest]|h|r", "written as the game links a quest")
+    H.assertEq(q.text, "Quest", "its name read back out of the link")
     note.body = CK.EMPTY .. "Quest, the hard part"
     CK.Reconcile(note)
     H.assertEq(q.link, "quest")
@@ -656,6 +657,48 @@ function tests.aQuestTheGameCannotName_showsTheNameItWasGiven()
     local note = NewNote(CK)
     CK.SyncLinked(note, { { ref = "questID:6", line = { link = "quest", quest = 6, text = "Hidden Enemies" } } })
     H.assertTrue(note.body:find("Hidden Enemies", 1, true) ~= nil, "the note's words hold the name: " .. note.body)
+end
+
+-- A quest line draws as the game links a quest: in brackets, in its
+-- difficulty's color where its level is known, and reads back whole.
+function tests.aQuestLine_isItsGameLink_coloredByDifficulty()
+    local CK, _, env = Load()
+    env.GetQuestDifficultyColor = function(level)
+        if level >= 40 then return { r = 1, g = 0.1, b = 0.1 } end
+        return { r = 0.25, g = 0.75, b = 0.25 }
+    end
+    H.assertEq(CK.LineLabel({ link = "quest", quest = 910, text = "Down at the Docks", level = 10 }),
+        "|cff40bf40|Hquest:910:10|h[Down at the Docks]|h|r", "an easy quest in green")
+    H.assertEq(CK.LineLabel({ link = "quest", quest = 911, text = "Hard One", level = 45 }),
+        "|cffff1a1a|Hquest:911:45|h[Hard One]|h|r")
+    H.assertEq(CK.LineLabel({ link = "quest", quest = 912, text = "No Level" }),
+        "|cffffff00|Hquest:912:0|h[No Level]|h|r", "no level known: the game's yellow")
+    env.C_QuestLog = { GetQuestDifficultyLevel = function() return 12 end, GetTitleForQuestID = function() return "" end }
+    H.assertEq(CK.LineLabel({ link = "quest", quest = 913, text = "The Game's Level" }),
+        "|cff40bf40|Hquest:913:12|h[The Game's Level]|h|r", "the game's level where the line has none")
+    local note = NewNote(CK)
+    CK.SyncLinked(note, { { ref = "q", line = { link = "quest", quest = 910, text = "Down at the Docks", level = 10 } } })
+    H.assertEq(note.body, CK.EMPTY .. "|cff40bf40|Hquest:910:10|h[Down at the Docks]|h|r")
+    CK.Reconcile(note)
+    local line = note.list.lines[1]
+    H.assertEq(line.quest, 910)
+    H.assertEq(line.level, 10, "the level read back from the link")
+    H.assertEq(line.text, "Down at the Docks", "and the name")
+    H.assertEq(CK.LineName(line), "Down at the Docks", "a plain name for what reads one")
+end
+
+-- WoW Forever's quest links carry level 0: the line keeps its own level
+-- through a read, so its color stays.
+function tests.aQuestLine_onForever_linksLevelZero_keepsItsLevel()
+    local CK, _, env = Load()
+    env.EasyFind._ns.Caps.forever = true
+    env.GetQuestDifficultyColor = function() return { r = 0.25, g = 0.75, b = 0.25 } end
+    local note = NewNote(CK)
+    CK.SyncLinked(note, { { ref = "q", line = { link = "quest", quest = 910, text = "Down at the Docks", level = 10 } } })
+    H.assertEq(note.body, CK.EMPTY .. "|cff40bf40|Hquest:910:0|h[Down at the Docks]|h|r", "level 0 in the link, the color kept")
+    CK.Reconcile(note)
+    H.assertEq(note.list.lines[1].level, 10, "the line's own level stays")
+    H.assertEq(CK.LineLabel(note.list.lines[1]), "|cff40bf40|Hquest:910:0|h[Down at the Docks]|h|r")
 end
 
 -- Whatever shape of line an extension's list sends, and whatever the game

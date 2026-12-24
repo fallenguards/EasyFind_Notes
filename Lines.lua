@@ -309,6 +309,18 @@ end
 
 -- A line under its stand-in words ("item:ID") takes its item's or toy's
 -- name once the game has it. True when any line changed.
+-- A quest line whose words are its bare name, or its link as it was drawn
+-- before (the player's level since changed its color): the link as it
+-- draws now. Words the player wrote around it are left alone.
+local function QuestWords(note, line)
+    local start = CK.LineStart(note, line.id)
+    local have = start and (note.body or ""):match("^[^\n]*", start + #CK.EMPTY)
+    local want = CK.EditText(line)
+    if not have or have == want then return nil end
+    if have == CK.LineName(line) or have:match("^|c%x+|Hquest:" .. line.quest .. ":[%-%d]*|h%[[^%]]*%]|h|r$") then return want end
+    return nil
+end
+
 function Lines.FillNames(note)
     if not CK.Is(note) then return false end
     local filled = false
@@ -318,6 +330,9 @@ function Lines.FillNames(note)
         if start and CK.SplitCount((note.body or ""):match("^[^\n]*", start + #CK.EMPTY)) == stub then
             local words = CK.EditText(line)
             if CK.SplitCount(words) ~= stub then filled = ReplaceWords(note, line, words) or filled end
+        elseif line.link == "quest" and line.quest then
+            local words = QuestWords(note, line)
+            if words then filled = ReplaceWords(note, line, words) or filled end
         end
     end
     return filled

@@ -124,7 +124,7 @@ read_globals = {
     "OpenAchievementFrameToAchievement",
     "AchievementFrame", "GetCategoryList", "GetCategoryNumAchievements",
     "GetStatisticsCategoryList", "GetStatistic",
-    "GetAchievementInfo", "GetAchievementNumCriteria", "GetAchievementCriteriaInfo",
+    "GetAchievementInfo", "GetQuestDifficultyColor", "GetAchievementNumCriteria", "GetAchievementCriteriaInfo",
     "GetPreviousAchievement",
     "SetAchievementSearchString", "GetNumFilteredAchievements",
     "GetFilteredAchievementID",

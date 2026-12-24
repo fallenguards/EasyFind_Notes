@@ -490,6 +490,31 @@ function tests.aListOfItems_upAndDownPick_enterTakes()
     H.assertTrue(take and take < body:find("Fmt.HandleEditorEnterKey(self)", 1, true), "Enter takes before the next line")
 end
 
+-- A quest line saved as its bare name, or as a link in the color it had
+-- before, is drawn again as its link in today's color; words the player
+-- wrote around a link stay as written.
+function tests.aQuestLinesWords_becomeItsLink_inTodaysColor()
+    local Lines, note, CK, t = Load()
+    local shade = 0.25
+    t.env.GetQuestDifficultyColor = function() return { r = shade, g = 0.75, b = shade } end
+    local EMPTY = CK.EMPTY
+    note.body = EMPTY .. "Hidden Enemies\n" .. EMPTY .. "|cff808080|Hquest:11:0|h[Old Color]|h|r\n"
+        .. EMPTY .. "|cff808080|Hquest:12:0|h[Kept]|h|r ask in town"
+    CK.Reconcile(note)
+    local lines = note.list.lines
+    lines[1].link, lines[1].quest, lines[1].level = "quest", 10, 20
+    lines[2].level, lines[3].level = 20, 20
+    H.assertTrue(Lines.FillNames(note), "two lines drawn again")
+    local out = {}
+    for words in (note.body .. "\n"):gmatch("(.-)\n") do out[#out + 1] = words:sub(#EMPTY + 1) end
+    H.assertEq(out[1], "|cff40bf40|Hquest:10:20|h[Hidden Enemies]|h|r", "a bare name becomes the link")
+    H.assertEq(out[2], "|cff40bf40|Hquest:11:20|h[Old Color]|h|r", "an old color becomes today's")
+    H.assertEq(out[3], "|cff808080|Hquest:12:0|h[Kept]|h|r ask in town", "words around a link are the player's")
+    H.assertFalse(Lines.FillNames(note), "once drawn, nothing more")
+    shade = 1
+    H.assertTrue(Lines.FillNames(note), "the player outleveled it: drawn again")
+end
+
 function tests.aLineAddedBeforeTheGameHasItsName_takesTheNameWhenItComes()
     local Lines, note, CK, t = Load()
     local toyNames, itemNames = {}, {}

@@ -191,7 +191,7 @@ end
 -- item while it reads as that item's name, or, in a list of items once
 -- the typing settles, the item it names; the rest is text, with its count
 -- in a list of items. True when a field changed.
-local READ = { "text", "item", "link", "target", "quest", "spell", "currency", "achievement", "mount", "pet", "toy" }
+local READ = { "text", "item", "link", "target", "quest", "level", "spell", "currency", "achievement", "mount", "pet", "toy" }
 function CK.ReadContent(line, content, items, settle)
     content = CK.Unfold(content)
     local words, count = CK.SplitCount(content)
@@ -211,6 +211,8 @@ function CK.ReadContent(line, content, items, settle)
         new = { item = fromLink.item, link = (items and count) and "item" or nil, target = items and count or nil }
     elseif fromLink then
         new = fromLink
+        -- A quest's link may carry no level (WoW Forever's never do): the line's own stays.
+        if new.link == "quest" and new.quest == line.quest and not new.level then new.level = line.level end
     else
         if line.item and (words == CK.Placeholder(line) or slower(words) == slower(ItemName(line.item))) then
             new = { item = line.item, link = (items and count) and "item" or nil, target = items and count or nil }
@@ -349,7 +351,7 @@ end
 -- Lines with no ref (typed here, not in the list yet) stay, after the
 -- rest. The body is then the lines. True when anything changed.
 -- The kinds the game ticks ride along (an extension's mounts, pets, quests).
-local SYNCED = { "item", "link", "target", "text", "quest", "spell", "currency", "achievement", "mount", "pet", "toy" }
+local SYNCED = { "item", "link", "target", "text", "quest", "level", "spell", "currency", "achievement", "mount", "pet", "toy" }
 function CK.SyncLinked(note, entries)
     local list = CK.Init(note)
     CK.Reconcile(note)
@@ -759,7 +761,25 @@ function CK.LineName(line)
 end
 
 -- The name as drawn: an item or spell as its game link, colored, in brackets.
+-- A quest as the game links it: in brackets, in its difficulty's color
+-- where its level is known (the line's own, else the game's), yellow
+-- where it is not. WoW Forever's quest links carry level 0.
+local QUEST_YELLOW = "ffffff00"
+local function QuestLink(line)
+    local level = line.level
+    if not level and C_QuestLog and C_QuestLog.GetQuestDifficultyLevel then
+        level = C_QuestLog.GetQuestDifficultyLevel(line.quest)
+    end
+    if not (type(level) == "number" and level > 0) then level = nil end
+    local color = level and GetQuestDifficultyColor and GetQuestDifficultyColor(level)
+    local hex = color and sformat("ff%02x%02x%02x", mfloor(color.r * 255 + 0.5), mfloor(color.g * 255 + 0.5),
+        mfloor(color.b * 255 + 0.5)) or QUEST_YELLOW
+    local linked = ns.Caps.forever and 0 or level or 0
+    return sformat("|c%s|Hquest:%d:%d|h[%s]|h|r", hex, line.quest, linked, CK.LineName(line))
+end
+
 function CK.LineLabel(line)
+    if line.link == "quest" and line.quest then return QuestLink(line) end
     if line.text and line.text ~= "" then return line.text end
     local link
     if line.item then
@@ -875,8 +895,12 @@ end
 function CK.LineFromLink(link)
     local item = tonumber(smatch(link or "", "|Hitem:(%d+)"))
     if item then return { item = item } end
-    local quest = tonumber(smatch(link or "", "|Hquest:(%d+)"))
-    if quest then return { link = "quest", quest = quest } end
+    local quest, level = smatch(link or "", "|Hquest:(%d+):?(%-?%d*)")
+    if quest then
+        level = tonumber(level)
+        return { link = "quest", quest = tonumber(quest), level = level and level > 0 and level or nil,
+                 text = Known(smatch(link, "|h%[(.-)%]|h")) }
+    end
     local spell = tonumber(smatch(link or "", "|Hspell:(%d+)"))
     if spell then
         local mount = MountOfSpell(spell)
