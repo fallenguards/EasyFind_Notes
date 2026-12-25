@@ -4,6 +4,22 @@ All notable changes to EasyFind: Notes Extension are documented in this file.
 
 ---
 
+## [1.4.0] - 2026-12-25
+
+### Added
+- **Notes in the objective tracker**: right-click a note and pick Show in objective tracker, and it sits under your quests as a Notes section. A checklist shows the lines still open and how far along it is. Click its name to open the note; the fold buttons fold one note or the whole section. With Questie's tracker on, it sits under that one
+- **Reagents as a checklist**: a recipe's Add to Note menu has Reagents as a checklist, for a new note with a line for each reagent and how many one craft takes (EasyFind 5.17.0 or later)
+- **Quest lines**: a quest on a checklist reads as its link, in its difficulty color, and ticks itself once the quest is done
+- **Links take clicks**: a link in a note acts on a click as it does in chat
+
+### Changed
+- **Auto-resize height**: a long note grows to 60% of the screen and scrolls from there
+
+### Fixed
+- **Blank checklist lines**: a quest or other line the game could not name showed blank. It now shows the name it was sent
+
+---
+
 ## [1.3.0] - 2026-12-23
 
 ### Added
