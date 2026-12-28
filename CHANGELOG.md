@@ -4,6 +4,13 @@ All notable changes to EasyFind: Notes Extension are documented in this file.
 
 ---
 
+## [1.4.1] - 2026-12-28
+
+### Fixed
+- **Reset to default**: "Reset to default" on the settings page now puts every setting of the page back, EasyFind's own note switches included (those need EasyFind 5.19.1 or later). Your key binding is left as it is
+
+---
+
 ## [1.4.0] - 2026-12-25
 
 ### Added
