@@ -10459,6 +10459,26 @@ local function OwnSettingRows()
     return list, named
 end
 
+-- Reset to default: the window's look, the page's own switches where they
+-- differ, every chip kind, and EasyFind's switches for notes.
+local RESET_TO = { lock = false, resize = true, classColors = true, foldHover = false, esc = false }
+function notesNS.ResetSettings()
+    notesNS.ResetLook()
+    local _, named = OwnSettingRows()
+    for key, want in pairs(RESET_TO) do
+        local control = named[key] and named[key].control
+        if control and control.get() ~= want then control.set(want) end
+    end
+    local border = named.border and named.border.control
+    if border and border.get() ~= border.default then border.set(border.default) end
+    local db = NormalizeDB()
+    if db.chipKindsOff then
+        db.chipKindsOff = nil
+        notesNS.Refresh()
+    end
+    if ns.NotesResetSwitches then ns.NotesResetSwitches() end
+end
+
 -- Every setting of the page as the search bar's rows: its own, then
 -- EasyFind's switches for notes (the tooltip hint, chat names...).
 function notesNS.SettingRows()
@@ -10614,6 +10634,7 @@ end
 EasyFind.API.RegisterExtension({
     id = "notes", open = notesNS.Open, close = notesNS.Close, isOpen = notesNS.IsOpen,
     settings = notesNS.BuildSettingsPage, settingsRows = notesNS.SettingRows,
+    resetSettings = notesNS.ResetSettings,
 })
 -- Its rich text editor and document model (the snippet editor uses
 -- them), and text put in at the open note's cursor.
