@@ -5178,6 +5178,7 @@ function UI:EnsureEasyNotesFrame()
         Fmt.SetSnippetFocus(false)
         -- A note opens with the caret at 0, before a first-line box.
         Fmt.KeepCaretPastBox(self, self:GetCursorPosition() or 0)
+        Fmt.HistoryCaret(self)
     end)
     -- A press outside the note's window lets go of the text, as Escape does;
     -- the window, its toolbar and its menus keep the caret for the buttons
@@ -5384,6 +5385,7 @@ function UI:EnsureEasyNotesFrame()
         if UI._notes.applyingFormat or UI._notes.loadingNote then return end
         Fmt.KeepCaretInView(frame.editorScroll, y, caretH)
         c = Fmt.KeepCaretPastBox(self, c, before) or c
+        Fmt.HistoryCaret(self)
         UI:NotesRecomputeSelection(c)
         if c ~= UI._notes.lastFmtCursor then
             UI._notes.lastFmtCursor = c
@@ -9540,6 +9542,31 @@ function Fmt.HistoryContext()
     return h, editor, doc
 end
 
+-- The caret moved over the document's own text: the history starts there
+-- when it has not, and an undo comes back to the caret.
+function Fmt.HistoryCaret(editor)
+    if UI._notes.loadingNote or UI._notes.applyingFormat or editor ~= Fmt.ActiveFormatEditor() then return end
+    local doc = Fmt.ActiveFormatDoc()
+    local text = editor:GetText() or ""
+    if not doc or text ~= (doc.body or "") then return end
+    local h = Fmt.HistoryContext()
+    if h and h.last.body == text then h.last.cursor = editor:GetCursorPosition() or 0 end
+end
+
+-- The caret an undo of old to new returns to: `seen`, the caret last
+-- reported, where the change fits there; else the end of what it replaced.
+function Fmt.ChangeCaret(old, new, seen)
+    local oldLen, newLen = #old, #new
+    local minLen = oldLen < newLen and oldLen or newLen
+    local p = 0
+    while p < minLen and old:byte(p + 1) == new:byte(p + 1) do p = p + 1 end
+    local s = 0
+    while s < minLen and old:byte(oldLen - s) == new:byte(newLen - s) do s = s + 1 end
+    if seen and seen >= oldLen - s and seen <= p then return seen end
+    if s > minLen - p then s = minLen - p end
+    return oldLen - s
+end
+
 function Fmt.HistoryRecord(structural)
     if UI._notes.loadingNote then return end
     local h, editor, doc = Fmt.HistoryContext()
@@ -9550,6 +9577,7 @@ function Fmt.HistoryRecord(structural)
     -- Typing within the window replaces the tracked state without pushing,
     -- so one undo returns to the burst start, word-processor style.
     if structural or (now - (h.lastAt or 0)) > 0.8 or #h.undo == 0 then
+        if h.last.body ~= cur.body then h.last.cursor = Fmt.ChangeCaret(h.last.body, cur.body, h.last.cursor) end
         h.undo[#h.undo + 1] = h.last
         if #h.undo > 100 then table.remove(h.undo, 1) end
     end
@@ -10026,6 +10054,7 @@ function notesNS.AttachSnippetBodyEditor(parent, opts)
     end)
     editor:SetScript("OnCursorChanged", function(self, _, y, _, cursorH)
         if not UI._notes.applyingFormat then
+            Fmt.HistoryCaret(self)
             UI:NotesRecomputeSelection(self:GetCursorPosition())
         end
         Fmt.KeepCaretInView(scroll, y, cursorH)
