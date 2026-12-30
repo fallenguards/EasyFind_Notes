@@ -4,6 +4,13 @@ All notable changes to EasyFind: Notes Extension are documented in this file.
 
 ---
 
+## [1.4.2] - 2026-12-30
+
+### Fixed
+- **Undo**: Ctrl+Z now takes back the first edit you make after opening a note, and puts the cursor back where it was before the edit
+
+---
+
 ## [1.4.1] - 2026-12-28
 
 ### Fixed
