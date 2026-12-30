@@ -1322,6 +1322,26 @@ local function PickReset(owner, note)
     ns.ShowTogglePopup("EasyFindChecklistReset", owner, defs, {})
 end
 
+-- The lines done, ticked by hand or by the game.
+local function DoneLines(note)
+    local out = {}
+    for _, line in ipairs(note.list.lines) do
+        if CK.LineState(note, line) then out[#out + 1] = line end
+    end
+    return out
+end
+
+local function RemoveDone(note)
+    ns.ShowThemedDialog({
+        text = sformat(L["CHECK_REMOVE_DONE_ASK"], #DoneLines(note)),
+        acceptText = _G["REMOVE"] or L["CHECK_REMOVE"], cancelText = _G["CANCEL"] or "Cancel",
+        onAccept = function()
+            local done = DoneLines(note)
+            for i = 1, #done do Lines.Remove(note, done[i]) end
+        end,
+    })
+end
+
 -- The note menu's Checklist entry: what a line can track; with lines, who
 -- keeps the ticks, when they clear, the board, the next auction search.
 function Lines.MenuRows(note, anchor)
@@ -1339,6 +1359,11 @@ function Lines.MenuRows(note, anchor)
     rows[#rows + 1] = { text = L["CHECK_BOARD"], icon = S().boardShown and MENU_CHECK_TEX or nil, iconSide = "right",
         onClick = function() Lines.ShowBoard(not S().boardShown) end }
     rows[#rows + 1] = { text = L["CHECK_SEARCH_AH"], disabled = not AuctionOpen(), onClick = function() SearchNext(note) end }
+    -- A list whose ticks clear by themselves is done again: its lines stay.
+    local n = (list.reset.every or "never") == "never" and #DoneLines(note) or 0
+    if n > 0 then
+        rows[#rows + 1] = { text = sformat(L["CHECK_REMOVE_DONE_FMT"], n), onClick = function() RemoveDone(note) end }
+    end
     return rows
 end
 

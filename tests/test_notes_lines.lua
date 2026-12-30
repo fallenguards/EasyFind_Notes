@@ -387,6 +387,28 @@ function tests.theMenu_trackFirst_theTicksSettingsWithLines()
     H.assertTrue(rows[6].disabled, "no house open")
 end
 
+function tests.removeDone_takesTheTickedLines_afterAsking()
+    local Lines, note, CK, t = Load()
+    local a = CK.AppendLine(note, { text = "A" })
+    CK.AppendLine(note, { text = "B" })
+    local c = CK.AppendLine(note, { text = "C" })
+    H.assertEq(#Lines.MenuRows(note, Stub()), 6, "nothing done: nothing to remove")
+    CK.SetTicked(note, a, "Tester-Realm", true)
+    CK.SetTicked(note, c, "Tester-Realm", true)
+    local rows = Lines.MenuRows(note, Stub())
+    H.assertEq(rows[7].text, "CHECK_REMOVE_DONE_FMT")
+    local asked
+    t.ns.ShowThemedDialog = function(def) asked = def end
+    rows[7].onClick()
+    H.assertEq(#note.list.lines, 3, "asked first")
+    asked.onAccept()
+    H.assertEq(#note.list.lines, 1)
+    H.assertEq(note.list.lines[1].text, "B")
+    CK.SetTicked(note, note.list.lines[1], "Tester-Realm", true)
+    note.list.reset.every = "daily"
+    H.assertEq(#Lines.MenuRows(note, Stub()), 6, "a daily list keeps its lines")
+end
+
 function tests.aLinkedListsExtension_hearsOfAChange_onceItSettles()
     local Lines, note, CK, t = Load()
     note.list.source = { ext = "Shop", key = "k" }
