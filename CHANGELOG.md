@@ -4,6 +4,13 @@ All notable changes to EasyFind: Notes Extension are documented in this file.
 
 ---
 
+## [1.5.0] - 2026-12-31
+
+### Added
+- **Remove done lines**: a checklist's menu now has "Remove done lines", which takes every done line out at once after asking. A list that clears its ticks on a reset does not have it
+
+---
+
 ## [1.4.2] - 2026-12-30
 
 ### Fixed

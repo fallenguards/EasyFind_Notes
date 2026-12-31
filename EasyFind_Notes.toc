@@ -3,7 +3,18 @@
 ## Notes: Notes, checklists and shopping lists that tick themselves, in EasyFind's search. Requires EasyFind.
 ## Author: justawower
 ## X-Curse-Project-ID: 1782460
-## Version: 1.4.2
+## Version: 1.5.0
+## X-EasyFind-News: 1.5.0 Click "Remove done lines" on a checklist's menu to take out every done line at once
+## X-EasyFind-News-deDE: 1.5.0 Klicke im Menü einer Checkliste auf "Erledigte Zeilen entfernen", um alle erledigten Zeilen auf einmal zu entfernen
+## X-EasyFind-News-esES: 1.5.0 Haz clic en "Quitar las líneas hechas" en el menú de una lista para quitar de una vez todas las líneas hechas
+## X-EasyFind-News-esMX: 1.5.0 Haz clic en "Quitar las líneas hechas" en el menú de una lista para quitar de una vez todas las líneas hechas
+## X-EasyFind-News-frFR: 1.5.0 Cliquez sur "Retirer les lignes terminées" dans le menu d'une liste pour retirer d'un coup toutes les lignes terminées
+## X-EasyFind-News-itIT: 1.5.0 Fai clic su "Rimuovi le righe completate" nel menu di una lista per togliere in una volta tutte le righe completate
+## X-EasyFind-News-koKR: 1.5.0 체크리스트 메뉴에서 "완료한 줄 제거" 항목을 클릭하면 완료한 줄이 한 번에 모두 제거됩니다
+## X-EasyFind-News-ptBR: 1.5.0 Clique em "Remover as linhas concluídas" no menu de uma lista para tirar de uma vez todas as linhas concluídas
+## X-EasyFind-News-ruRU: 1.5.0 Нажмите "Убрать выполненные строки" в меню списка, чтобы убрать сразу все выполненные строки
+## X-EasyFind-News-zhCN: 1.5.0 在清单的菜单中点击"移除已完成的行"，即可一次去掉所有已完成的行
+## X-EasyFind-News-zhTW: 1.5.0 在清單的選單中點擊"移除已完成的行"，即可一次去掉所有已完成的行
 ## IconTexture: Interface\AddOns\EasyFind\textures\SpyglassMinimap
 ## Group: EasyFind
 ## Category: UI

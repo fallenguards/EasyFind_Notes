@@ -12,6 +12,7 @@ Retail, WoW Forever, Classic Era, TBC Anniversary and Mists Classic.
 
 - Notes for places, activities, classes, targets and players: they show in tooltips and on names in chat, or open by themselves where they apply.
 - Checklists the game ticks: a line ticks itself for an item count, a quest, a reputation, gold, a level, a skill, a lockout or a cooldown, and clears on the reset you pick.
+- Clear a finished checklist's done lines at once with "Remove done lines" on its menu.
 - Any note under the objective tracker: right-click it and pick Show in objective tracker. A checklist shows the lines still open, and a click on its name opens the note.
 - A recipe's reagents as a checklist, from its Add to Note menu (EasyFind 5.17.0 or later).
 - Shopping lists: the names you type are items, each line ticks once your bags hold enough, and with the Auctionator extension each line shows what is left to buy at its price and the list its total.
